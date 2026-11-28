@@ -61,13 +61,14 @@ service cloud.firestore {
       }
     }
 
-    // Resumen del día para "¿Qué tengo hoy?": se lee sabiendo la clave (no se puede listar)
-    // y solo lo escribe la dueña de esa clave.
+    // Resumen del día para "¿Qué tengo hoy?" y la lista del widget: se lee sabiendo la clave
+    // (no se puede listar) y solo lo escribe la dueña de esa clave.
     match /siri/{key} {
       allow get: if true;
       allow create, update: if request.auth != null
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid', 'fecha', 'hoy', 'manana', 'actualizado'])
+        && request.resource.data.keys().hasOnly(['uid', 'fecha', 'hoy', 'manana', 'actualizado', 'widget'])
+        && (!('widget' in request.resource.data) || (request.resource.data.widget is string && request.resource.data.widget.size() <= 20000))
         && siriKeyOf(request.auth.uid) == key;
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }

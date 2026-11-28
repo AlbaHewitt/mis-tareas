@@ -57,6 +57,13 @@ await t('compartir: tras salir no lee', assertFails(getDoc(doc(B, 'shared', code
 // Lo demás de la cuenta: solo la dueña
 await t('hábitos: dueña escribe', assertSucceeds(setDoc(doc(A, 'users/alba/habits/h1'), { name: 'x' })));
 await t('hábitos: otra no', assertFails(setDoc(doc(C, 'users/alba/habits/h1'), { name: 'x' })));
+// Resumen de Siri y lista del widget
+const resumen = { uid: 'alba', fecha: '2026-11-28', hoy: 'Hoy…', manana: 'Mañana…', actualizado: 'x' };
+await t('widget: la dueña guarda el resumen con la lista', assertSucceeds(setDoc(doc(A, 'siri/clave123'), { ...resumen, widget: '{"v":1}' })));
+await t('widget: lista demasiado grande no', assertFails(setDoc(doc(A, 'siri/clave123'), { ...resumen, widget: 'x'.repeat(20001) })));
+await t('widget: con otra clave no', assertFails(setDoc(doc(A, 'siri/otraclave'), { ...resumen, widget: '{}' })));
+await t('widget: otra cuenta no lo cambia', assertFails(setDoc(doc(C, 'siri/clave123'), { ...resumen, uid: 'otra', widget: '{}' })));
+await t('widget: sin sesión no lo cambia', assertFails(setDoc(doc(N, 'siri/clave123'), { ...resumen, widget: '{}' })));
 await t('resumen de Siri: se lee con la clave', assertSucceeds(getDoc(doc(N, 'siri/clave123'))));
 
 console.log(`\n${ok} bien, ${bad} mal`);

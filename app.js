@@ -52,7 +52,7 @@ let selectedDay = null;
 let formFlag = false, formCd = false;
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '34';
+document.documentElement.dataset.v = '35';
 // ---------- Registro de errores (se ve en ⋯ → Ayuda) ----------
 const EKEY = 'mis-tareas-errores';
 function logError(msg, where) {
@@ -583,7 +583,7 @@ function saludHTML() {
 }
 
 // ---------- Siri ----------
-let siriKey = null;
+let siriKey = null, widgetSrc = '';
 function setupSiri() {
   const newKey = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return [...a].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 28); };
   $('#siriOn').addEventListener('click', () => store.fb.setDoc(store.ref('settings', 'siri'), { key: newKey() }).catch(writeFailed));
@@ -621,11 +621,28 @@ function daySummary(d) {
   }
   return s.trim();
 }
+// ---------- Widget (Scriptable): la lista de hoy y de mañana, junto al resumen de Siri ----------
+// Va como texto JSON en siri/<clave>.widget; lo lee widget.js. Colores en hexadecimal (los claros).
+const K_HEX = { violeta: '#7048e8', naranja: '#d9480f', verde: '#2b8a3e', azul: '#1971c2', gris: '#5c6670', rosa: '#c2255c', rojo: '#e03131', amarillo: '#e8a400', turquesa: '#0c8599', marron: '#8d5a3b' };
+const hexOf = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : K_HEX[c] || K_HEX.gris;
+// Cada tarea: [inicio, fin, título, color, hecha (0/1), bandera (0/1)]
+function widgetDay(d) {
+  return tasks.filter(t => t.date === d && !children(t.id).length).sort(sortTasks).slice(0, 30).map(t => {
+    const par = t.parentId ? tasks.find(p => p.id === t.parentId) : null;
+    return [t.time || '', t.time ? t.endTime || '' : '', (par ? `${par.title}: ${t.title}` : t.title).slice(0, 80), hexOf(catOf(t.cat).color), t.done ? 1 : 0, t.flag || par?.flag ? 1 : 0];
+  });
+}
+function widgetData() {
+  const today = todayISO(), tomorrow = addDays(today, 1);
+  return JSON.stringify({ v: 1, hoy: today, dias: { [today]: widgetDay(today), [tomorrow]: widgetDay(tomorrow) },
+    atrasadas: tasks.filter(t => isLate(t) && !children(t.id).length).length, habitos: habits.filter(h => !habitDoneToday(h)).map(h => h.name.slice(0, 40)).slice(0, 12),
+    puntos: pointsOn(today), objetivo: stats.goal });
+}
 function publishSummary() {
   if (!store.fb || !siriKey || !loaded) return;
   clearTimeout(summaryTimer);
   summaryTimer = setTimeout(() => {
-    const today = todayISO(), body = { uid: store.uid, fecha: today, hoy: daySummary(today), manana: daySummary(addDays(today, 1)) };
+    const today = todayISO(), body = { uid: store.uid, fecha: today, hoy: daySummary(today), manana: daySummary(addDays(today, 1)), widget: widgetData() };
     const sig = JSON.stringify(body); if (sig === lastSummary) return; lastSummary = sig;
     store.fb.setDoc(store.fb.doc(store.fb.db, 'siri', siriKey), { ...body, actualizado: new Date().toISOString() }).catch(e => { lastSummary = ''; logError(e.message, 'resumen Siri'); });
   }, 3000);
@@ -637,6 +654,9 @@ function renderSiri() {
   publishSummary();
   $('#siriUrl').textContent = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/users/${store.uid}/tasks?key=${firebaseConfig.apiKey}`;
   $('#siriBody').textContent = `{"fields":{"title":{"stringValue":"DICTADO"},"siriKey":{"stringValue":"${siriKey}"}}}`;
+  // El programa del widget, con tu clave y tu proyecto ya puestos (se trae una vez y queda listo para copiar)
+  if (!widgetSrc) fetch('widget.js', { cache: 'no-cache' }).then(r => r.ok ? r.text() : Promise.reject(new Error(r.status))).then(t => { widgetSrc = t; renderSiri(); }).catch(e => { $('#widgetCode').textContent = 'No se pudo cargar. Comprueba la conexión.'; logError(e.message, 'widget'); });
+  else $('#widgetCode').textContent = widgetSrc.replaceAll('%%CLAVE%%', siriKey).replaceAll('%%PROYECTO%%', firebaseConfig.projectId).replaceAll('%%API%%', firebaseConfig.apiKey).replaceAll('%%APP%%', new URL('./', location.href).href);
   $('#siriShareBody').textContent = `{"fields":{"title":{"stringValue":"QUE"},"notes":{"stringValue":"ENLACE"},"siriKey":{"stringValue":"${siriKey}"}}}`;
   $('#saludUrl').textContent = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/users/${store.uid}/salud/FECHA?key=${firebaseConfig.apiKey}`;
   $('#saludBody').textContent = `{"fields":{"pasos":{"stringValue":"PASOS"},"acostarse":{"stringValue":"ACOSTARSE"},"levantarse":{"stringValue":"LEVANTARSE"},"siriKey":{"stringValue":"${siriKey}"}}}`;
@@ -681,6 +701,7 @@ document.querySelectorAll('[data-acc]').forEach(b => b.addEventListener('click',
 $('#menuBtn').addEventListener('click', () => { showAccount(); openSheet('#menuSheet'); });
 $('#openAccount').addEventListener('click', () => { showAccount(); ['#nameMsg', '#emailMsg', '#passMsg'].forEach(s => $(s).hidden = true); ['#nameForm', '#emailForm', '#passForm'].forEach(s => $(s).hidden = true); document.querySelectorAll('[data-acc]').forEach(x => x.classList.remove('on')); openSheet('#accountSheet'); });
 $('#openCats').addEventListener('click', () => { renderCatSheet(); openSheet('#catSheet'); });
+$('#widgetCopy').addEventListener('click', () => { const b = $('#widgetCopy'); setTimeout(() => { b.textContent = 'Copiado ✓ Ahora pégalo en Scriptable'; setTimeout(() => { b.textContent = 'Copiar el programa del widget'; }, 4000); }, 50); });
 $('#openSiri').addEventListener('click', () => { renderSiri(); $('#copyMsg').hidden = true; openSheet('#siriSheet'); });
 // En ordenador, al pulsar un botón de fecha/hora se abre el selector
 document.addEventListener('click', e => {

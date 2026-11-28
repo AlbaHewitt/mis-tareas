@@ -118,3 +118,11 @@ test('la hoja de Siri, Atajos y Salud tiene sus seis textos para copiar, numerad
   expect(labels.map(l => l.match(/^Texto (\d)/)?.[1])).toEqual(['1', '2', '3', '4', '5', '6']);
   for (const id of ['siriUrl', 'siriBody', 'siriReadUrl', 'siriShareBody', 'saludUrl', 'saludBody']) await expect(page.locator(`#siriSetup #${id}`)).toHaveCount(1);
 });
+
+test('el programa del widget se publica junto a la app y tiene sus huecos para la clave', async ({ page }) => {
+  const r = await page.request.get('/widget.js');
+  expect(r.ok()).toBe(true);
+  const src = await r.text();
+  for (const k of ['%%CLAVE%%', '%%PROYECTO%%', '%%API%%', '%%APP%%']) expect(src).toContain(k);
+  await expect(page.locator('#siriSetup #widgetCopy')).toHaveAttribute('data-copy', 'widgetCode');
+});
