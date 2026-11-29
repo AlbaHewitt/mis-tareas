@@ -86,6 +86,13 @@ test('Progreso: vacío al empezar, con datos al completar algo y sin el juego en
   await tab(page, 'hechas').click();
   await expect(page.locator('#list')).toContainText('Resumen del mes');
   await expect(page.locator('#list')).not.toContainText('Nivel 1');
+  // El año entero en cuadraditos (365 o 366) y no el cuadro de cada mes
+  const days = await page.locator('#list .year i:not(.na)').count();
+  expect([365, 366]).toContain(days);
+  await expect(page.locator('#list .mchart, #list .pmonths')).toHaveCount(0);
+  await page.locator('#list .year .ml').first().click();
+  await expect(page.locator('#list .year .ml').first()).toHaveClass(/on/);
+  await expect(page.locator('#list')).toContainText('Enero, semana a semana');
 });
 
 test('Hábitos: los de ejemplo se crean y se marcan', async ({ page }) => {

@@ -834,19 +834,14 @@
   i.lv3 { background: color-mix(in srgb, var(--g, var(--k-verde)) 75%, var(--sunken)); }
   i.lv4 { background: var(--g, var(--k-verde)); }
   .year { display: grid; grid-template-columns: 2.1em repeat(31, minmax(0, 1fr)); gap: 2px; align-items: center; }
-  .year .ml { font-size: 10px; font-weight: 700; color: var(--muted); }
+  .year .ml { font: inherit; font-size: 10px; font-weight: 700; color: var(--muted); border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
+  .year .ml.on { color: var(--accent); }
   .year i, .acells i { aspect-ratio: 1; border-radius: 2px; display: block; }
   .year i.na { background: transparent; }
   i.fut { background: transparent !important; box-shadow: inset 0 0 0 1px var(--border); }
   i.sel { outline: 2px solid var(--text); outline-offset: 1px; }
   .legend { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
   .legend i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
-  .mchart { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; height: 90px; align-items: end; }
-  .mc { height: 100%; display: flex; align-items: flex-end; background: var(--sunken); border-radius: 3px; overflow: hidden; }
-  .mc i { width: 100%; display: block; border-radius: 3px 3px 0 0; }
-  .mc.today { box-shadow: 0 0 0 2px var(--accent); }
-  .mc.fut { opacity: .5; }
-  .mticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -6px; }
   .areas { display: grid; gap: 10px; }
   .area .an { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
   .area .an span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -1079,16 +1074,11 @@
   @media print { body.printing > *:not(#printArea) { display: none !important; } #printArea { position: static; padding: 0; } }
   /* v29 */
   .tlfree { margin: 2px 2px 8px; color: var(--muted); font-size: 14px; }
-  .pmonth i.lv-1 { background: var(--sunken); }
   .xtoggle { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 11px 14px; margin: 0 0 8px; font: inherit; color: inherit; }
   .xtoggle span:first-child { flex: 1; font-weight: 700; } .xtoggle b { color: var(--muted); }
   .xtoggle .chev { color: var(--muted); font-size: 20px; transition: transform .15s; } .xtoggle.open .chev { transform: rotate(90deg); }
   .xtoggle.late { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); } .xtoggle.late b { color: var(--danger); }
   .xtoggle + .xlist, .xtoggle + .latebar { margin-bottom: 10px; }
-  .pmonths { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-  .pmonth { display: grid; justify-items: center; gap: 4px; border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 7px 0 5px; font: inherit; font-size: 12px; color: inherit; }
-  .pmonth i { width: 18px; height: 18px; border-radius: 5px; display: block; }
-  .pmonth.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; } .pmonth.fut { opacity: .45; }
   .pyear { border: 0; background: none; color: var(--muted); font-size: 20px; padding: 0 8px; } .pyear:disabled { opacity: .25; }
   #ptsToday small { font-weight: 600; opacity: .75; }
   #catBtn.on { background: var(--accent-soft); color: var(--accent); }

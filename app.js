@@ -52,7 +52,7 @@ let selectedDay = null;
 let formFlag = false, formCd = false;
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '35';
+document.documentElement.dataset.v = '36';
 // ---------- Registro de errores (se ve en ⋯ → Ayuda) ----------
 const EKEY = 'mis-tareas-errores';
 function logError(msg, where) {
@@ -1857,34 +1857,28 @@ function weekPanelHTML(mon) {
     ${Object.keys(byCatCount).length ? `<div class="catbars">${Object.entries(byCatCount).sort((a, b) => b[1] - a[1]).map(([id, n]) => { const c = catOf(id); return `<div class="catbar" style="--c:${colorVar(c.color)}"><span>${esc(c.name)}</span><div class="bar"><i style="width:${n / maxC * 100}%"></i></div><span>${n}</span></div>`; }).join('')}</div>` : ''}
   </div>`;
 }
-// --- Tu progreso: los meses del año arriba; al tocar uno, ese mes; debajo sus semanas (deslizando, todos sus días) ---
+// --- Tu progreso: el año entero en cuadraditos (un día cada uno); al tocar un mes, debajo sus semanas ---
 let progYM = null, lastWkYm = '';
 function progCalHTML(p) {
   const today = todayISO(), ym = progYM || today.slice(0, 7), y = Number(ym.slice(0, 4)), G = p.goalD;
-  const monthLv = (yy, m) => { const n = dim(yy, m), ds = [...Array(n)].map((_, i) => `${yy}-${pad(m + 1)}-${pad(i + 1)}`).filter(d => d <= today && G[d]?.due);
-    if (!ds.length) return -1; const r = ds.reduce((s, d) => s + Math.min(1, G[d].done / G[d].due), 0) / ds.length; return r === 0 ? 0 : r <= .25 ? 1 : r <= .5 ? 2 : r < 1 ? 3 : 4; };
-  const months = [...Array(12)].map((_, m) => { const k = `${y}-${pad(m + 1)}`; return `<button type="button" class="pmonth${k === ym ? ' on' : ''}${k > today.slice(0, 7) ? ' fut' : ''}" data-act="pmonth" data-ym="${k}"><i class="lv${monthLv(y, m)}"></i><span>${MONTHS_SHORT[m]}</span></button>`; }).join('');
+  let rows = '';
+  for (let m = 0; m < 12; m++) {
+    const k = `${y}-${pad(m + 1)}`;
+    rows += `<button type="button" class="ml${k === ym ? ' on' : ''}" data-act="pmonth" data-ym="${k}" aria-label="Ver las semanas de ${MONTHS_SHORT[m]}">${MONTHS_SHORT[m]}</button>`;
+    for (let day = 1; day <= 31; day++) { if (day > dim(y, m)) { rows += '<i class="na"></i>'; continue; } const d = `${k}-${pad(day)}`; rows += cell(G[d], d, today); }
+  }
+  // Cuántos días del año llegaste al objetivo y la racha de días seguidos
+  const yDays = Object.keys(G).filter(d => d.startsWith(String(y)) && d <= today && G[d]?.due), full = yDays.filter(d => level(G[d]) === 4).length;
+  const endD = `${y}-12-31` < today ? `${y}-12-31` : today;
+  let streak = 0; for (let d = level(G[endD]) === 4 ? endD : addDays(endD, -1); level(G[d]) === 4 && streak < 400; d = addDays(d, -1)) streak++;
   const first = `${ym}-01`, last = `${ym}-${pad(dim(y, Number(ym.slice(5)) - 1))}`, mons = [];
   for (let d = mondayOf(first); d <= last; d = addDays(d, 7)) mons.push(d);
   const curI = Math.max(0, mons.findIndex(m => today >= m && today <= addDays(m, 6)));
-  let detail = '';
-  if (selectedDay && selectedDay.startsWith(ym)) { const pts = pointsOn(selectedDay), g = stats.goal || 100; detail = `${cap(parseISO(selectedDay).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}: ⭐ ${pts} de ${g}${pts >= g ? ' · ¡objetivo cumplido!' : ` · ${Math.round(pts / g * 100)}% del objetivo`}`; }
-  return `<section class="summary"><div class="rato-head"><h2><button type="button" class="pyear" data-act="pyear" data-d="-1" aria-label="Año anterior">‹</button>${y}<button type="button" class="pyear" data-act="pyear" data-d="1" aria-label="Año siguiente"${y >= Number(today.slice(0, 4)) ? ' disabled' : ''}>›</button></h2>${on('recompensas') ? `<button class="btn ghost small" data-act="rewards">🎁 ${balance()} ⭐</button>` : ''}</div>
-    <div class="pmonths">${months}</div></section>${monthHTML(p, ym)}${detail ? `<p class="hint" id="dayDetail">${detail}</p>` : ''}
-    <section class="summary"><div class="wkscroll" data-ym="${ym}" data-start="${mons[curI] && today.startsWith(ym) ? curI : 0}">${mons.map(weekPanelHTML).join('')}</div>${mons.length > 1 ? '<p class="hint wkhint">Desliza para ver todas las semanas del mes</p>' : ''}</section>`;
-}
-function monthHTML(p, ym) {
-  const today = todayISO(), now = ym ? parseISO(ym + '-01') : parseISO(today), y = now.getFullYear(), m = now.getMonth(), n = dim(y, m);
-  const days = [...Array(n)].map((_, i) => `${y}-${pad(m + 1)}-${pad(i + 1)}`);
-  const G = p.goalD, past = days.filter(d => d <= today && G[d]?.due);
-  const full = past.filter(d => level(G[d]) === 4).length;
-  const avg = past.length ? Math.round(past.reduce((s, d) => s + Math.min(1, G[d].done / G[d].due), 0) / past.length * 100) : 0;
-  let streak = 0; const endD = days[n - 1] < today ? days[n - 1] : today; for (let d = level(G[endD]) === 4 ? endD : addDays(endD, -1); level(G[d]) === 4 && d >= days[0] && streak < 400; d = addDays(d, -1)) streak++;
-  return `<section class="summary"><div class="rato-head"><h2>${cap(now.toLocaleDateString('es-ES', { month: 'long' }))}</h2><span class="hint">${avg}% del objetivo de media</span></div>
-    <div class="kpis"><div class="kpi"><b>${full}</b><span>días con tu objetivo</span></div><div class="kpi"><b>${streak}</b><span>${days[n - 1] < today ? 'racha al final del mes' : 'días seguidos con él'}</span></div><div class="kpi"><b>${days.reduce((s, d) => s + pointsOn(d), 0)}</b><span>puntos del mes</span></div></div>
-    <div class="mchart" style="--n:${n}">${days.map(d => { const e = G[d], r = e && e.due ? Math.min(1, e.done / e.due) : 0;
-      return `<div class="mc ${d === today ? 'today' : ''} ${d > today ? 'fut' : ''}" data-act="yday" data-d="${d}"><i class="lv${level(e)}" style="height:${d > today ? 0 : Math.max(e?.due ? 6 : 0, r * 100)}%"></i></div>`; }).join('')}</div>
-    <div class="mticks"><span>1</span><span>${Math.ceil(n / 2)}</span><span>${n}</span></div></section>`;
+  let detail = yDays.length ? `${full} ${full === 1 ? 'día' : 'días'} con tu objetivo${streak > 1 ? ` · 🔥 ${streak} seguidos` : ''}. Toca un cuadradito para ver ese día.` : 'Cada cuadradito es un día: cuanto más oscuro, más cerca de tu objetivo.';
+  if (selectedDay && selectedDay.startsWith(String(y))) { const pts = pointsOn(selectedDay), g = stats.goal || 100; detail = `${cap(parseISO(selectedDay).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}: ⭐ ${pts} de ${g}${pts >= g ? ' · ¡objetivo cumplido!' : ` · ${Math.round(pts / g * 100)}% del objetivo`}`; }
+  return `<section class="summary"><div class="rato-head"><h2><button type="button" class="pyear" data-act="pyear" data-d="-1" aria-label="Año anterior">‹</button>${y}<button type="button" class="pyear" data-act="pyear" data-d="1" aria-label="Año siguiente"${y >= Number(today.slice(0, 4)) ? ' disabled' : ''}>›</button></h2>${on('recompensas') ? `<button class="btn ghost small" data-act="rewards">🎁 ${balance()} ⭐</button>` : `<span class="legend">0 <i class="lv0"></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i><i class="lv4"></i> Objetivo</span>`}</div>
+    <div class="year">${rows}</div><p class="hint" id="dayDetail">${detail}</p></section>
+    <section class="summary"><p class="wktitle">${cap(parseISO(first).toLocaleDateString('es-ES', { month: 'long' }))}, semana a semana</p><div class="wkscroll" data-ym="${ym}" data-start="${mons[curI] && today.startsWith(ym) ? curI : 0}">${mons.map(weekPanelHTML).join('')}</div>${mons.length > 1 ? '<p class="hint wkhint">Desliza para ver todas las semanas · toca otro mes arriba</p>' : ''}</section>`;
 }
 let areasEdit = false;
 function areasHTML(p) {
@@ -1920,7 +1914,7 @@ const PCARDS = [
   ['metas', 'Metas del año', null, () => goalsHTML()],
   ['tiempo', 'Tiempo dedicado', null, () => timeHTML()],
   ['nivel', 'Nivel y logros', 'logros', () => levelHTML()],
-  ['progreso', 'Tu progreso (año, mes y semanas)', null, p => progCalHTML(p)],
+  ['progreso', 'Tu progreso (el año y sus semanas)', null, p => progCalHTML(p)],
   ['animo', '¿Qué tal hoy?', 'animo', () => moodProgHTML()],
   ['sueno', 'Rutina de sueño', null, () => habits.filter(h => h.kind === 'sleep').map(sleepProgHTML).join('')],
   ['pasos', 'Pasos (de la app Salud)', null, () => saludHTML()],
