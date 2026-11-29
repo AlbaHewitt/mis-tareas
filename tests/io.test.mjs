@@ -39,3 +39,9 @@ test('listas de texto y CSV para Excel', () => {
   assert.deepEqual(linesToTitles('- Leche\n• Pan\n\n[x] Huevos\n1. Fruta\n☐ Agua'), ['Leche', 'Pan', 'Huevos', 'Fruta', 'Agua']);
   assert.equal(toCSV([['a', 'b;c'], ['d "e"', '']]), '﻿a;"b;c"\r\n"d ""e""";');
 });
+
+test('CSV con columna de categoría: se guarda su nombre para elegirla al importar', () => {
+  const t = rowsToTasks(parseCSV('﻿Título;Fecha;Hora;Categoría\nAlgorítmica (2 h): Tema 4;2026-11-30;;Estudio\nExamen de GAP;2027-01-12;10:00;Estudio\n'));
+  assert.equal(t.length, 2);
+  assert.deepEqual([t[0].catName, t[0].date, t[1].time], ['Estudio', '2026-11-30', '10:00']);
+});

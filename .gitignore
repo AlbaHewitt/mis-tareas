@@ -12,3 +12,4 @@ playwright-report/
 .wrangler/
 tools/pruebas-reglas/node_modules/
 *.log
+privado/

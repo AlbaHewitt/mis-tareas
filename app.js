@@ -52,7 +52,7 @@ let selectedDay = null;
 let formFlag = false, formCd = false;
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '36';
+document.documentElement.dataset.v = '37';
 // ---------- Registro de errores (se ve en ⋯ → Ayuda) ----------
 const EKEY = 'mis-tareas-errores';
 function logError(msg, where) {
@@ -4562,9 +4562,12 @@ async function saveFile(name, blob) {
 let ioPending = null; // lo que se va a importar (para confirmarlo antes)
 function renderIO() {
   const P = ioPending;
-  $('#ioBody').innerHTML = P ? `<div class="box-card"><h4>${esc(P.label)}</h4><p class="hint">${P.list.length} ${P.list.length === 1 ? 'tarea' : 'tareas'}${P.skipped ? ` · ${P.skipped} ya las tenías` : ''}</p>
-      <div class="sublist">${P.list.slice(0, 8).map(t => `<div class="revrow"><div class="n">${esc(t.title)}</div><div class="m">${t.date ? friendlyDate(t.date) + (t.time ? ' · ' + t.time : '') : 'sin fecha'}${t.repeat ? ' · ↻' : ''}${t.done ? ' · hecha' : ''}</div></div>`).join('')}${P.list.length > 8 ? `<p class="hint">y ${P.list.length - 8} más…</p>` : ''}</div>
-      <div class="grid2"><button type="button" class="btn" data-io="cancel">Cancelar</button><button type="button" class="btn primary" data-io="doimport"${P.list.length ? '' : ' disabled'}>Importar ${P.list.length}</button></div></div>`
+  const L = P ? ioList() : [], skipped = P ? P.skipped + P.list.length - L.length : 0;
+  $('#ioBody').innerHTML = P ? `<div class="box-card"><h4>${esc(P.label)}</h4><p class="hint">${L.length} ${L.length === 1 ? 'tarea' : 'tareas'}${skipped ? ` · ${skipped} ya las tenías` : ''}</p>
+      <div class="sublist">${L.slice(0, 8).map(t => `<div class="revrow"><div class="n">${esc(t.title)}</div><div class="m">${t.date ? friendlyDate(t.date) + (t.time ? ' · ' + t.time : '') : 'sin fecha'}${t.repeat ? ' · ↻' : ''}${t.done ? ' · hecha' : ''}</div></div>`).join('')}${L.length > 8 ? `<p class="hint">y ${L.length - 8} más…</p>` : ''}</div>
+      ${P.replace ? `<label class="chk ioreplace"><input type="checkbox" data-io-replace ${P.replaceOn ? 'checked' : ''}><span>Quitar antes tus ${P.replace.list.length} ${P.replace.list.length === 1 ? 'tarea pendiente' : 'tareas pendientes'} de ${esc(catOf(P.replace.cat).name)} <small>(van a la papelera)</small></span></label>
+        ${P.replaceOn ? `<div class="sublist">${P.replace.list.slice(0, 5).map(t => `<div class="revrow"><div class="n">${esc(t.title)}</div><div class="m">${t.date ? friendlyDate(t.date) : 'sin fecha'}</div></div>`).join('')}${P.replace.list.length > 5 ? `<p class="hint">y ${P.replace.list.length - 5} más…</p>` : ''}</div>` : ''}` : ''}
+      <div class="grid2"><button type="button" class="btn" data-io="cancel">Cancelar</button><button type="button" class="btn primary" data-io="doimport"${ioList().length ? '' : ' disabled'}>${P.replaceOn ? 'Cambiar por' : 'Importar'} ${ioList().length}</button></div></div>`
     : `<h4>Traer</h4>
     <div class="menu">
       <button type="button" data-io="pick" data-accept=".ics,text/calendar">📅 Un calendario (.ics)<small>De Google Calendar, Outlook o el iPhone</small></button>
@@ -4610,6 +4613,7 @@ $('#ioBody').addEventListener('submit', e => {
   const titles = linesToTitles($('#pasteText').value); if (!titles.length) return;
   prepareImport('Lista pegada', titles.map(title => ({ title, date: pasteTo === 'hoy' ? todayISO() : '', parse: true })));
 });
+$('#ioBody').addEventListener('change', e => { if (e.target.matches('[data-io-replace]') && ioPending) { ioPending.replaceOn = e.target.checked; renderIO(); } });
 $('#openIO').addEventListener('click', () => { ioPending = null; renderIO(); openSheet('#ioSheet'); });
 $('#ioFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -4627,18 +4631,32 @@ function prepareImport(label, raw) {
   const list = raw.filter(t => t.title).map(t => {
     let x = { ...t };
     if (x.parse) { const p = parseQuick(x.when ? `${x.title} ${x.when}` : x.title, cats); x = { ...x, title: p.title || x.title, date: p.date || x.date || '', time: p.time || x.time || '', endTime: p.endTime || '', repeat: p.repeat || '', days: p.days || [], every: p.every || 1, nth: p.nth || null, nthDay: p.nthDay ?? null, flag: x.flag || !!p.prio, tags: [...(x.tags || []), ...(p.tags || [])], cat: p.cat || '' }; if (x.repeat && !x.date) x.date = todayISO(); }
-    return { id: x.id || uid(), title: x.title, cat: x.cat || guessCat(x.title) || '', date: x.date || '', time: x.date ? x.time || '' : '', endTime: x.date && x.time ? (x.endTime || hhmm(toMin(x.time) + 60)) : '',
+    const named = x.catName && cats.find(c => fold(c.name) === fold(x.catName) || c.id === fold(x.catName));
+    return { id: x.id || uid(), title: x.title, cat: named?.id || x.cat || guessCat(x.title) || '', date: x.date || '', time: x.date ? x.time || '' : '', endTime: x.date && x.time ? (x.endTime || hhmm(toMin(x.time) + 60)) : '',
       repeat: x.date ? x.repeat || '' : '', days: x.days || [], every: x.every || 1, nth: x.nth || null, nthDay: x.nthDay ?? null, until: x.until || '', loc: x.loc || '', notes: x.notes || '', flag: !!x.flag,
       tags: (x.tags || []).map(normTag).filter(Boolean), done: !!x.done, doneAt: x.done ? Date.now() : null, created: Date.now() };
-  }).filter(t => { if (tasks.some(o => o.id === t.id || (fold(o.title) === fold(t.title) && (o.date || '') === t.date && (o.time || '') === t.time))) { skipped++; return false; } return true; });
-  list.forEach(alignStart);
-  ioPending = { label, list, skipped }; renderIO();
+  });
+  // Si todo lo que llega es de una misma categoría, se ofrece cambiar las pendientes de esa categoría por lo nuevo
+  const one = list.length && list.every(t => t.cat && t.cat === list[0].cat) ? list[0].cat : '';
+  const old = one ? tasks.filter(t => !t.done && !t.parentId && t.cat === one) : [], oldIds = new Set(old.map(t => t.id));
+  const same = (o, t) => o.id === t.id || (fold(o.title) === fold(t.title) && (o.date || '') === t.date && (o.time || '') === t.time);
+  const kept = list.filter(t => { if (tasks.some(o => !oldIds.has(o.id) && same(o, t))) { skipped++; return false; } t._dup = old.some(o => same(o, t)); return true; });
+  kept.forEach(alignStart);
+  ioPending = { label, list: kept, skipped, replace: old.length ? { cat: one, list: old } : null, replaceOn: false }; renderIO();
 }
+// Lo que se importará: sin cambiar, lo que ya tienes no se repite; al cambiar, entra todo
+const ioList = () => (ioPending?.list || []).filter(t => ioPending.replaceOn || !t._dup);
 function doImport() {
-  const l = ioPending?.list || []; if (!l.length) return;
+  const l = ioList().map(({ _dup, ...t }) => t); if (!l.length) return;
+  let snaps = null, tid = null;
+  if (ioPending.replaceOn && ioPending.replace) {
+    const gone = ioPending.replace.list.flatMap(t => [t, ...children(t.id)]).filter((t, i, a) => a.indexOf(t) === i && tasks.includes(t));
+    tasks = tasks.filter(x => !gone.includes(x)); gone.forEach(g => store.remove(g.id).catch(writeFailed));
+    snaps = snapshot(gone); tid = toTrash('task', `${ioPending.replace.list.length} de ${catOf(ioPending.replace.cat).name} (cambiadas al importar)`, snaps);
+  }
   tasks.push(...l); store.putMany(l).catch(writeFailed);
   const ids = new Set(l.map(t => t.id)); ioPending = null; closeSheets(); render();
-  showToast(`${l.length} ${l.length === 1 ? 'tarea importada' : 'tareas importadas'}`, () => { tasks = tasks.filter(t => !ids.has(t.id)); ids.forEach(id => store.remove(id).catch(writeFailed)); });
+  showToast(`${l.length} ${l.length === 1 ? 'tarea importada' : 'tareas importadas'}${snaps ? ` · ${snaps.length} a la papelera` : ''}`, () => { tasks = tasks.filter(t => !ids.has(t.id)); ids.forEach(id => store.remove(id).catch(writeFailed)); if (snaps) { restore(snaps); dropRow('trash', tid); } });
 }
 // --- CSV para Excel ---
 function exportCSV(kind) {

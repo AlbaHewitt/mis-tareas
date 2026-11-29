@@ -72,7 +72,7 @@ export function rowsToTasks(rows) {
   const head = rows[0].map(fold);
   const col = names => head.findIndex(h => names.includes(h));
   const iTitle = col(['content', 'title', 'titulo', 'tarea', 'task', 'nombre', 'name']), iType = col(['type', 'tipo']), iDate = col(['date', 'fecha', 'due date', 'deadline']),
-    iPrio = col(['priority', 'prioridad']), iNotes = col(['description', 'notas', 'notes', 'descripcion']), iTime = col(['hora', 'time']);
+    iPrio = col(['priority', 'prioridad']), iNotes = col(['description', 'notas', 'notes', 'descripcion']), iTime = col(['hora', 'time']), iCat = col(['categoria', 'category', 'cat']);
   const hasHead = iTitle >= 0, body = hasHead ? rows.slice(1) : rows, out = []; let section = '';
   for (const r of body) {
     const type = iType >= 0 ? fold(r[iType]) : '';
@@ -87,6 +87,7 @@ export function rowsToTasks(rows) {
     else if (dv && !isNaN(Date.parse(dv))) { const d = new Date(dv); t.date = iso(d); if (/\d:\d/.test(dv)) t.time = hm(d); }
     else if (dv) t.when = dv; // fecha escrita ("every monday", "mañana"…): la intenta entender la app
     if (iTime >= 0 && /^\d{1,2}:\d{2}$/.test((r[iTime] || '').trim())) t.time = r[iTime].trim().padStart(5, '0');
+    if (iCat >= 0 && (r[iCat] || '').trim()) t.catName = r[iCat].trim();
     if (iPrio >= 0 && ['4', 'p1', 'alta', 'high', 'urgente'].includes(fold(r[iPrio]))) t.flag = true;
     out.push(t);
   }

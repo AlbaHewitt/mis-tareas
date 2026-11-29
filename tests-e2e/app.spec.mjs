@@ -133,3 +133,19 @@ test('el programa del widget se publica junto a la app y tiene sus huecos para l
   for (const k of ['%%CLAVE%%', '%%PROYECTO%%', '%%API%%', '%%APP%%']) expect(src).toContain(k);
   await expect(page.locator('#siriSetup #widgetCopy')).toHaveAttribute('data-copy', 'widgetCode');
 });
+
+test('importar un plan de estudio cambia las tareas de estudio pendientes por las nuevas', async ({ page }) => {
+  await addTask(page, 'estudiar tema 3 #estudio');
+  await addTask(page, 'repasar apuntes #estudio');
+  await addTask(page, 'comprar pan');
+  await page.evaluate(() => document.querySelector('#openIO').click());
+  await page.locator('[data-io="pick"][data-accept^=".csv"]').click().catch(() => {});
+  await page.locator('#ioFile').setInputFiles({ name: 'plan.csv', mimeType: 'text/csv', buffer: Buffer.from('\uFEFFTítulo;Fecha;Hora;Categoría\nAlgorítmica (2 h): Tema 4;2030-01-07;;Estudio\nExamen de GAP;2030-01-12;10:00;Estudio\n') });
+  await expect(page.locator('#ioBody')).toContainText('Quitar antes tus 2 tareas pendientes de Estudio');
+  await page.locator('[data-io-replace]').check();
+  await page.locator('[data-io="doimport"]').click();
+  await expect(page.locator('#toastText')).toContainText('2 tareas importadas · 2 a la papelera');
+  const titles = (await saved(page)).map(t => t.title).sort();
+  expect(titles).toEqual(['Algorítmica (2 h): Tema 4', 'Comprar pan', 'Examen de GAP']);
+  expect((await saved(page)).find(t => t.title === 'Examen de GAP')).toMatchObject({ cat: 'estudio', date: '2030-01-12', time: '10:00' });
+});
