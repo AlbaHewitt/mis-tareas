@@ -208,6 +208,7 @@
   .inp.title { font-size: 18px; font-weight: 700; }
   textarea.inp { resize: none; min-height: 70px; }
   .detected { display: flex; gap: 6px; flex-wrap: wrap; margin-top: -6px; }
+  #formFull { display: grid; gap: 14px; }
   #taskSheet.qmode #formFull, #taskSheet:not(.qmode) #quickRow { display: none; }
   #quickRow { flex-wrap: wrap; overflow: visible; }
   #quickRow .chip { flex-shrink: 0; }
@@ -532,11 +533,12 @@
   .cg-day.today b { background: var(--accent); color: var(--accent-ink); border-radius: 50%; width: 30px; height: 30px; display: grid; place-items: center; }
   .cg-all { border-bottom: 1px solid var(--border); padding: 4px 0 6px; align-items: start; }
   .cg-lbl { font-size: 10px; color: var(--muted); line-height: 1.1; padding-top: 4px; }
-  .cg-allcol { display: grid; gap: 2px; min-width: 0; }
+  .cg-allcol { display: grid; gap: 4px; min-width: 0; }
+  .cg-all.empty { padding: 2px 0 4px; } .cg-all.empty .cg-lbl { opacity: .6; }
   .cchip { text-align: left; font-size: 12px; padding: 3px 6px; border-radius: 6px; background: color-mix(in srgb, var(--c) 18%, var(--surface)); border-left: 3px solid var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cchip.done, .cblk.done { opacity: .45; text-decoration: line-through; }
   .cchip.ghost, .cblk.ghost { border-style: dashed; opacity: .75; }
-  .cg-body { position: relative; margin-top: 8px; }
+  .cg-body { position: relative; margin-top: 14px; }
   .cg-cols { position: absolute; left: 3em; right: 0; top: 0; bottom: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
   .cg-col { position: relative; border-left: 1px solid var(--border); cursor: copy; }
   .cg-col.today { background: color-mix(in srgb, var(--accent) 5%, transparent); }
@@ -786,6 +788,30 @@
   .schart .st { font-size: 10px; fill: var(--muted); font-family: inherit; }
   .schart .st.today { fill: var(--accent); font-weight: 700; }
   .areapick { display: grid; gap: 2px; }
+  /* Tarea o Evento, y botones que abren un menú como los del iPhone */
+  .kindseg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; gap: 3px; background: var(--sunken); border-radius: 11px; }
+  .kindseg button { border: 0; background: none; font: inherit; font-weight: 600; font-size: 15px; color: var(--muted); min-height: 36px; border-radius: 9px; }
+  .kindseg button[aria-selected=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .kindhint { margin: -8px 2px 0; font-size: 12.5px; }
+  .formrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .menubtn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--sunken); font: inherit; font-size: 15px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .menubtn .dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+  .menubtn .dot.none { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+  .menubtn .updown { width: 9px; height: 14px; color: var(--muted); margin-left: 2px; }
+  button.pickbtn { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .iosmenu-back { position: fixed; inset: 0; z-index: 300; }
+  .iosmenu { position: fixed; z-index: 301; min-width: 230px; max-width: min(300px, calc(100vw - 24px)); max-height: min(62vh, 460px); overflow: auto; overscroll-behavior: contain;
+    background: color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+    border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.14); animation: iosmenu .2s cubic-bezier(.2,.9,.3,1.15); }
+  @keyframes iosmenu { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+  .iosmenu button { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0 16px 0 10px; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text); text-align: left; cursor: pointer; }
+  .iosmenu button + button { border-top: .5px solid color-mix(in srgb, var(--text) 14%, transparent); }
+  .iosmenu button:active, .iosmenu button:focus-visible { background: color-mix(in srgb, var(--text) 9%, transparent); outline: none; }
+  .iosmenu .mck { font-weight: 700; font-size: 14px; }
+  .iosmenu .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .iosmenu .dot.none { box-shadow: inset 0 0 0 1.5px var(--muted); }
+  .iosmenu .sep { height: 7px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .iosmenu .mh { padding: 8px 16px 6px 36px; font-size: 12.5px; color: var(--muted); }
   .chk { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
   .chk input { width: 20px; height: 20px; accent-color: var(--accent); }
   .tl2.editing .tl2i { cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; flex-wrap: wrap; align-content: flex-start; }
@@ -850,7 +876,7 @@
   @media (prefers-reduced-motion: reduce) { .sheet, .scrim, li.task.snap .row, .bar i { transition: none; } }
   @media (min-width: 760px) { .sheet { left: 50%; right: auto; width: 560px; transform: translate(-50%, 100%); } .sheet.show { transform: translate(-50%, 0); } }
   /* v25: calendario */
-  .cg-all { border-bottom: 0; border-top: 1px solid var(--border); margin-top: 6px; padding: 6px 0 4px; min-height: 34px; border-radius: 8px; }
+  .cg-all { border-bottom: 1px solid var(--border); margin-top: 2px; padding: 6px 0 8px; min-height: 34px; border-radius: 8px; }
   .cg-all.drop, .cg-col.drop { background: var(--accent-soft); }
   .cg-col { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .cchip[data-cdrag] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
@@ -1153,8 +1179,12 @@
     <div class="detected" id="detected" hidden></div>
     <div class="chips quickrow" id="quickRow"><button type="button" class="chip" data-q="hoy">Hoy</button><button type="button" class="chip" data-q="manana">Mañana</button><button type="button" class="chip" data-q="none">Sin fecha</button><button type="button" class="chip flagchip" data-q="flag" aria-label="Con bandera">🚩</button><button type="button" class="chip more" data-q="more">Más detalles…</button></div>
     <div id="formFull">
-    <div class="field"><span class="label">Categoría</span><div class="chips" id="catChips"></div>
-      <div class="chips"><button type="button" class="chip flagchip" id="flagBtn" aria-pressed="false">🚩 Con bandera</button></div></div>
+    <div class="seg kindseg" id="kindSeg" role="tablist" aria-label="Qué es"><button type="button" role="tab" data-kind="tarea" aria-selected="true">☑︎ Tarea</button><button type="button" role="tab" data-kind="evento" aria-selected="false">📅 Evento</button></div>
+    <p class="hint kindhint" id="kindHint"></p>
+    <div class="formrow">
+      <button type="button" class="menubtn" id="formCatBtn" aria-haspopup="menu" aria-label="Categoría"><span class="dot" id="catDot"></span><span id="catText">Ninguna</span><svg class="updown" viewBox="0 0 12 18" aria-hidden="true"><path d="M2.5 6.5 6 3l3.5 3.5M2.5 11.5 6 15l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="chip flagchip" id="flagBtn" aria-pressed="false">🚩 Con bandera</button>
+    </div>
     <label class="field" id="bornField" hidden><span class="label">Año de nacimiento (para saber cuántos cumple)</span><input class="inp" type="number" id="born" inputmode="numeric" min="1900" max="2100" placeholder="p. ej. 1996"></label>
     <div class="field">
       <span class="label" id="dateLabel">Fecha</span>
@@ -1165,9 +1195,11 @@
       <div class="chips"><button type="button" class="chip" id="tonightBtn" aria-pressed="false" hidden>🌙 Esta noche</button><button type="button" class="chip" id="cdBtn" aria-pressed="false" hidden>⏳ Cuenta atrás en Hoy</button><button type="button" class="chip" id="somedayBtn" aria-pressed="false" hidden>💭 Algún día</button></div>
     </div>
     <div class="grid2" id="timeRow">
-      <label class="pickbtn tbtn"><span class="label">Hora de inicio</span><span id="timeText">—</span><input type="time" id="time" aria-label="Hora de inicio"></label>
-      <label class="pickbtn tbtn"><span class="label">Hora de fin</span><span id="endText">—</span><input type="time" id="endTime" aria-label="Hora de fin"></label>
+      <label class="pickbtn tbtn" id="timeCell"><span class="label" id="timeLabel">Hora de inicio</span><span id="timeText">—</span><input type="time" id="time" aria-label="Hora de inicio"></label>
+      <label class="pickbtn tbtn" id="endCell"><span class="label">Termina</span><span id="endText">—</span><input type="time" id="endTime" aria-label="Hora de fin"></label>
+      <button type="button" class="pickbtn tbtn" id="durBtn" aria-haspopup="menu"><span class="label">Tiempo estimado</span><span id="durText">—</span></button>
     </div>
+    <input type="hidden" id="minutes">
     <button type="button" class="btn ghost small" id="clearTimes" hidden>Quitar las horas</button>
     <div class="grid2">
       <label class="field" id="prioField" hidden><span class="label">Prioridad</span>
@@ -1199,8 +1231,6 @@
     <label class="field"><span class="label">Etiquetas</span><input class="inp" type="text" id="tags" placeholder="p. ej. cálculo, ordenador (o escribe @cálculo en el título)" aria-label="Etiquetas" autocomplete="off"></label>
     <div class="chips wrap tagsugs" id="tagSugs" hidden></div>
     <label class="field"><span class="label">Proyecto</span><select class="inp" id="proj" aria-label="Proyecto"></select></label>
-    <label class="field" id="minutesField"><span class="label">Minutos que te llevará</span>
-      <input class="inp" type="number" id="minutes" inputmode="numeric" min="5" max="480" step="5" placeholder="—"></label>
     <div class="grid2">
       <label class="field" id="remindField"><span class="label">Aviso</span>
         <select class="inp" id="remind"><option value="">Sin aviso</option><option value="0">A la hora</option><option value="10">10 min antes</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 día antes</option></select></label>
@@ -1210,8 +1240,7 @@
     <p class="hint" id="pointsHint"></p>
     <textarea class="inp" id="notes" placeholder="Notas" aria-label="Notas"></textarea>
     </div></details>
-    <div class="field" id="partsField">
-      <span class="label">Partes <span id="partsCount"></span></span>
+    <details class="moreopts" id="partsField"><summary>Partes <span id="partsCount"></span> <span class="hint">(divide la tarea en trozos)</span></summary><div class="moreinner">
       <p class="hint">Divide la tarea en partes: cada una sale como una tarea normal el día que le toca, y aquí ves cuántas llevas.</p>
       <div class="sublist" id="partList"></div>
       <p class="hint" id="partsHint" hidden>⋮⋮ arrastra para ordenar. En gris, los puntos de cada parte: lo proporcional al total de ⭐ de la tarea. Escribe otro número si una parte lleva más tiempo.</p>
@@ -1229,7 +1258,7 @@
         <label class="field"><span class="label">Nombre de cada parte</span><input class="inp" type="text" id="splitName" placeholder="p. ej. Tema"></label>
         <button type="button" class="btn primary" id="splitGo">Crear partes</button>
       </details>
-    </div>
+    </div></details>
     </div>
     <button class="btn primary block" type="submit" id="submitBtn">Añadir</button>
     <div class="field" id="calRow" hidden>
@@ -1462,8 +1491,8 @@
       <div class="chips" id="hFreq"><button type="button" class="chip" data-v="daily">Todos los días</button><button type="button" class="chip" data-v="weekly">Por semana</button><button type="button" class="chip" data-v="monthly">Por mes</button><button type="button" class="chip" data-v="yearly">Por año</button></div></div>
     <label class="field" id="hTargetField"><span class="label" id="hTargetLabel">Veces por semana</span>
       <input class="inp" type="number" id="hTarget" inputmode="numeric" min="1" max="7" value="3"></label>
-    <div class="grid2" id="hQtyField"><label class="field"><span class="label">Cuántos al día (opcional)</span><input class="inp" type="number" id="hQty" inputmode="numeric" min="2" max="1000000" placeholder="p. ej. 8"></label>
-      <label class="field"><span class="label">De qué</span><input class="inp" type="text" id="hUnit" maxlength="20" placeholder="vasos, pasos, páginas…" autocomplete="off"></label></div>
+    <div class="grid2" id="hQtyField"><label class="field"><span class="label">Cuántos al día</span><input class="inp" type="number" id="hQty" inputmode="numeric" min="2" max="1000000" placeholder="Opcional (p. ej. 8)"></label>
+      <label class="field"><span class="label">De qué</span><input class="inp" type="text" id="hUnit" maxlength="20" placeholder="p. ej. vasos" autocomplete="off"></label></div>
     <details class="moreopts"><summary>Más opciones <span>(puntos)</span></summary><div class="moreinner">
     <label class="field"><span class="label" id="hMinLabel">Minutos (= puntos al cumplirlo)</span>
       <input class="inp" type="number" id="hMin" inputmode="numeric" min="1" max="240" value="10"></label>

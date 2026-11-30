@@ -50,7 +50,8 @@ test('"Más detalles…" coloca lo escrito en los campos para que no se contradi
   await page.locator('#quickRow [data-q="more"]').click();
   await expect(page.locator('#formFull')).toBeVisible();
   await expect(page.locator('#title')).toHaveValue('Estudiar tema 3');
-  await expect(page.locator('#catChips [data-cat="estudio"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#formCatBtn')).toHaveAttribute('data-cat', 'estudio');
+  await expect(page.locator('#catText')).toHaveText('Estudio');
   await expect(page.locator('#flagBtn')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -148,4 +149,50 @@ test('importar un plan de estudio cambia las tareas de estudio pendientes por la
   const titles = (await saved(page)).map(t => t.title).sort();
   expect(titles).toEqual(['Algorítmica (2 h): Tema 4', 'Comprar pan', 'Examen de GAP']);
   expect((await saved(page)).find(t => t.title === 'Examen de GAP')).toMatchObject({ cat: 'estudio', date: '2030-01-12', time: '10:00' });
+});
+
+test('tarea con tiempo estimado (1 ⭐ por minuto) y categoría en un menú', async ({ page }) => {
+  await page.locator('#fab').click();
+  await page.locator('#title').fill('leer el tema 2');
+  await page.locator('#quickRow [data-q="more"]').click();
+  await expect(page.locator('#kindSeg [data-kind="tarea"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#endCell')).toBeHidden();
+  await page.locator('#formCatBtn').click();
+  await expect(page.locator('.iosmenu')).toBeVisible();
+  await page.locator('.iosmenu [data-mv="casa"]').click();
+  await expect(page.locator('.iosmenu')).toHaveCount(0);
+  await expect(page.locator('#catText')).toHaveText('Casa');
+  await page.locator('#durBtn').click();
+  await page.locator('.iosmenu [data-mv="90"]').click();
+  await expect(page.locator('#durText')).toContainText('1 h 30 min');
+  await page.locator('#submitBtn').click();
+  const t = (await saved(page)).find(x => x.title === 'Leer el tema 2');
+  expect(t).toMatchObject({ cat: 'casa', minutes: 90, kind: 'tarea' });
+  await page.getByRole('button', { name: 'Completar: Leer el tema 2' }).click();
+  await expect(page.locator('#toastText')).toContainText('90');
+});
+
+test('evento: hora de inicio y de fin exactas, sin "Sin fecha" ni bandera', async ({ page }) => {
+  await page.locator('#fab').click();
+  await page.locator('#title').fill('cita con la tutora');
+  await page.locator('#quickRow [data-q="more"]').click();
+  await page.locator('#kindSeg [data-kind="evento"]').click();
+  await expect(page.locator('#sheetTitle')).toHaveText('Nuevo evento');
+  await expect(page.locator('#endCell')).toBeVisible();
+  await expect(page.locator('#durBtn')).toBeHidden();
+  await expect(page.locator('#noDateBtn')).toBeHidden();
+  await expect(page.locator('#flagBtn')).toBeHidden();
+  await page.locator('#time').fill('16:00');
+  await page.locator('#time').dispatchEvent('change');
+  await page.locator('#endTime').fill('16:45');
+  await page.locator('#endTime').dispatchEvent('change');
+  await page.locator('#submitBtn').click();
+  const t = (await saved(page)).find(x => x.title === 'Cita con la tutora');
+  expect(t).toMatchObject({ kind: 'evento', time: '16:00', endTime: '16:45', minutes: null });
+});
+
+test('los bloques del plan de estudio importados cuentan sus horas: 1 ⭐ por minuto', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('mis-tareas-v1', JSON.stringify([{ id: 'p1', title: 'Algorítmica (2 h): Tema 4', cat: 'estudio', date: '2030-01-07', done: false }])));
+  await page.reload();
+  await expect.poll(async () => (await saved(page))[0].minutes).toBe(120);
 });
