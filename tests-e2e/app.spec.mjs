@@ -33,20 +33,20 @@ test('añadir escribiendo como hablas: enseña lo que entiende, avisa y se puede
   await page.locator('#title').fill('mañana a las 8 correr');
   await expect(page.locator('#detected')).toContainText('Mañana');
   await expect(page.locator('#detected')).toContainText('08:00');
-  await expect(page.locator('#detected')).toContainText('#Entreno');
+  await expect(page.locator('#detected')).not.toContainText('#'); // la categoría solo si la pones tú
   await expect(page.locator('#quickRow [data-q="manana"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#formFull')).toBeHidden();
   await page.locator('#title').press('Enter');
   await expect(page.locator('#toastText')).toHaveText('Añadida: mañana, 08:00');
   const [t] = await saved(page);
-  expect(t).toMatchObject({ title: 'Correr', time: '08:00', cat: 'entreno' });
+  expect(t).toMatchObject({ title: 'Correr', time: '08:00', cat: '', minutes: null });
   await page.locator('#toastUndo').click();
   expect(await saved(page)).toEqual([]);
 });
 
 test('"Más detalles…" coloca lo escrito en los campos para que no se contradigan', async ({ page }) => {
   await page.locator('#fab').click();
-  await page.locator('#title').fill('estudiar tema 3 !');
+  await page.locator('#title').fill('estudiar tema 3 #estudio !');
   await page.locator('#quickRow [data-q="more"]').click();
   await expect(page.locator('#formFull')).toBeVisible();
   await expect(page.locator('#title')).toHaveValue('Estudiar tema 3');
@@ -57,7 +57,7 @@ test('"Más detalles…" coloca lo escrito en los campos para que no se contradi
 
 test('lo que lleva bandera se ve siempre en Hoy y se completa con un toque', async ({ page }) => {
   await addTask(page, 'llamar al dentista a las 17');
-  await addTask(page, 'estudiar tema 3 !');
+  await addTask(page, 'hoy estudiar tema 3 !');
   const row = page.locator('.xlist.flagged');
   await expect(row).toContainText('🚩');
   await expect(row).toContainText('Estudiar tema 3');
@@ -82,7 +82,7 @@ test('Progreso: vacío al empezar, con datos al completar algo y sin el juego en
   await tab(page, 'hechas').click();
   await expect(page.locator('#list')).toContainText('Aquí verás tu progreso');
   await tab(page, 'hoy').click();
-  await addTask(page, 'leer un rato');
+  await addTask(page, 'hoy leer un rato');
   await page.getByRole('button', { name: 'Completar: Leer un rato' }).click();
   await tab(page, 'hechas').click();
   await expect(page.locator('#list')).toContainText('Resumen del mes');
@@ -153,7 +153,7 @@ test('importar un plan de estudio cambia las tareas de estudio pendientes por la
 
 test('tarea con tiempo estimado (1 ⭐ por minuto) y categoría en un menú', async ({ page }) => {
   await page.locator('#fab').click();
-  await page.locator('#title').fill('leer el tema 2');
+  await page.locator('#title').fill('hoy leer el tema 2');
   await page.locator('#quickRow [data-q="more"]').click();
   await expect(page.locator('#kindSeg [data-kind="tarea"]')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#endCell')).toBeHidden();
@@ -195,4 +195,18 @@ test('los bloques del plan de estudio importados cuentan sus horas: 1 ⭐ por mi
   await page.evaluate(() => localStorage.setItem('mis-tareas-v1', JSON.stringify([{ id: 'p1', title: 'Algorítmica (2 h): Tema 4', cat: 'estudio', date: '2030-01-07', done: false }])));
   await page.reload();
   await expect.poll(async () => (await saved(page))[0].minutes).toBe(120);
+});
+
+test('una tarea nueva empieza vacía: sin fecha, sin categoría y sin tiempo', async ({ page }) => {
+  await tab(page, 'semana').click();
+  await page.locator('#fab').click();
+  await expect(page.locator('#quickRow [data-q="none"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#title').fill('llamar a la abuela');
+  await page.locator('#quickRow [data-q="more"]').click();
+  await expect(page.locator('#catText')).toHaveText('Sin categoría');
+  await expect(page.locator('#durText')).toHaveText('Sin estimar');
+  await expect(page.locator('#noDateBtn')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#submitBtn').click();
+  await expect(page.locator('#toastText')).toHaveText('Añadida: sin fecha, en Listas');
+  expect((await saved(page))[0]).toMatchObject({ title: 'Llamar a la abuela', date: '', cat: '', minutes: null, flag: false });
 });

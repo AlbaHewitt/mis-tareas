@@ -75,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '38';
+document.documentElement.dataset.v = '39';
 // ---------- Registro de errores (se ve en ⋯ → Ayuda) ----------
 const EKEY = 'mis-tareas-errores';
 function logError(msg, where) {
@@ -863,13 +863,12 @@ function renderDetected() {
   if (p.date) bits.push(friendlyDate(p.date));
   if (p.time) bits.push(p.time + (p.endTime ? '–' + p.endTime : ''));
   if (p.cat) bits.push('#' + catOf(p.cat).name);
-  else if (!formCatTouched && guessCat(p.title || '') && $('#taskSheet').classList.contains('qmode')) bits.push('#' + catOf(guessCat(p.title)).name);
   if (p.prio) bits.push('🚩');
   (p.tags || []).forEach(t => bits.push('@' + t));
   if (p.repeat) bits.push('↻ ' + repeatLabel({ ...p, date: p.date || $('#date').value }));
   const html = bits.map(b => `<span>${esc(b)}</span>`);
   // En el modo rápido, también la categoría que se pondrá si no escribes ninguna (en gris)
-  if ($('#taskSheet').classList.contains('qmode') && !p.cat && !(!formCatTouched && guessCat(p.title || '')) && formCat) html.push(`<span class="soft">#${esc(catOf(formCat).name)}</span>`);
+  if ($('#taskSheet').classList.contains('qmode') && !p.cat && formCat) html.push(`<span class="soft">#${esc(catOf(formCat).name)}</span>`);
   $('#detected').innerHTML = html.join('');
   $('#detected').hidden = !html.length;
   renderQuickRow(p);
@@ -896,7 +895,7 @@ function showFullForm() {
   if (p.time) { $('#time').value = p.time; $('#endTime').value = p.endTime || hhmm(toMin(p.time) + 60); if (formNoDate) { formNoDate = false; $('#date').value = todayISO(); }
     if (p.endTime) formKind = 'evento'; else if (!Number($('#minutes').value)) $('#minutes').value = 60; }
   if ((p.cat || formCat) === 'evento' && $('#time').value) formKind = 'evento';
-  if (p.cat) { formCat = p.cat; formCatTouched = true; } else if (!formCatTouched && guessCat(p.title || '')) formCat = guessCat(p.title);
+  if (p.cat) { formCat = p.cat; formCatTouched = true; }
   if (p.prio) formFlag = true;
   if (p.tags?.length) $('#tags').value = [...new Set([...readTags(), ...p.tags.map(normTag)])].join(', ');
   if (p.repeat) { $('#repeat').value = p.repeat; formDays = p.days || []; $('#every').value = p.every || 1; if (p.nth) { formMonthMode = 'nth'; $('#nth').value = String(p.nth); $('#nthDay').value = String(p.nthDay); } }
@@ -1068,11 +1067,11 @@ function openForm(id, preset) {
   const t = id ? tasks.find(x => x.id === id) : null;
   editingId = t ? t.id : null; tplParts = null; formCatTouched = !!t;
   $('#title').value = t ? t.title : '';
-  // Por defecto, la última categoría que no sea Cumpleaños (Cumpleaños solo si la eliges)
-  formCat = t ? (t.cat ?? '') : (catFilter || [...cats].reverse().find(c => c.id !== 'cumple')?.id || '');
-  if (!t && !cats.some(c => c.id === formCat)) formCat = cats[0]?.id || '';
+  // Una tarea nueva empieza vacía: sin categoría, sin fecha y sin tiempo; solo lleva lo que tú le pongas
+  // (o lo que ya indica dónde la creas: el hueco que tocas en la Agenda o la categoría que estás filtrando)
+  formCat = t ? (t.cat ?? '') : (catFilter && cats.some(c => c.id === catFilter) ? catFilter : '');
   const inLists = !t && view === 'sinfecha' && !query, lk = inLists ? (listSel || '') : '';
-  formNoDate = t ? !t.date : inLists;
+  formNoDate = t ? !t.date : !preset?.date;
   formKind = t ? kindOf(t) : 'tarea';
   formSomeday = false;
   formFlag = t ? !!t.flag : (lk === 'flag' || !!preset?.flag);
@@ -1082,7 +1081,6 @@ function openForm(id, preset) {
   $('#proj').innerHTML = projOptions(t ? t.project : lk.startsWith('p:') ? lk.slice(2) : (preset?.project || ''));
   $('#born').value = t && t.born ? t.born : '';
   $('#date').value = t ? (t.date || todayISO()) : preset?.date || (view === 'semana' ? (calMode === 'mes' ? agendaSel : calSel) || todayISO() : todayISO());
-  if (!t && (preset?.date || view === 'semana')) formNoDate = false;
   $('#time').value = t ? (t.time || '') : (preset?.time || '');
   $('#endTime').value = t ? (t.endTime || '') : (preset?.end || (preset?.time ? hhmm(toMin(preset.time) + 60) : ''));
   $('#loc').value = t ? (t.loc || '') : '';
@@ -1151,7 +1149,6 @@ $('#taskSheet').addEventListener('submit', e => {
     if (p.date) { data.date = p.date; formNoDate = false; }
     if (p.time) { data.time = p.time; data.endTime = p.endTime || data.endTime || $('#endTime').value; if (!data.date) data.date = todayISO(); }
     if (p.cat) data.cat = p.cat;
-    else if (!formCatTouched) { const g = guessCat(p.title); if (g) data.cat = g; }
     if (p.prio) data.flag = true;
     if (p.tags) data.tags = [...new Set([...data.tags, ...p.tags.map(normTag)])];
     if (p.repeat && !formParts.length) { data.repeat = p.repeat; data.days = p.days || []; data.every = p.every || 1; data.nth = p.nth || null; data.nthDay = p.nthDay ?? null; data.monthDay = null; }
