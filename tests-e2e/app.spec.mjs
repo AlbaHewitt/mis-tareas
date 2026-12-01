@@ -232,3 +232,21 @@ test('importar un plan con partes: cada asignatura es una tarea y cada día una 
   expect(parts.map(p => [p.title, p.date, p.minutes, p.order])).toEqual([['1 h · Tema 4 · Newton', '2030-01-07', 60, 0], ['2 h · Tema 5 · Gauss', '2030-01-08', 120, 1]]);
   expect(all.find(t => t.title === 'Examen 2 de Algorítmica')).toMatchObject({ kind: 'evento', time: '15:00', endTime: '17:00' });
 });
+
+test('el ⋯ de cada tarea: empezar (haciendo) y borrar; desde la ficha, la papelera junto a Hecha', async ({ page }) => {
+  await addTask(page, 'hoy mejorar mi linkedin');
+  await page.locator('.xrow [data-act="tmenu"]').first().click();
+  await expect(page.locator('#ctxBody')).toContainText('Empezar ahora');
+  await expect(page.locator('#ctxBody')).not.toContainText('Concentrarme');
+  await page.locator('#ctxBody [data-ctx="start"]').click();
+  await expect.poll(async () => (await saved(page))[0].status).toBe('doing');
+  await page.locator('#timer').evaluate(e => { e.hidden = true; });
+  await page.locator('.xb').first().click();
+  await page.locator('#detailBody [data-dact="more"]').click();
+  await expect(page.locator('#ctxBody [data-ctx="del"]')).toHaveCount(0); // en la ficha ya está la papelera
+  await page.locator('#ctxSheet [data-close]').first().click().catch(() => {});
+  await page.keyboard.press('Escape');
+  await page.locator('.xrow [data-act="tmenu"]').first().click();
+  await page.locator('#ctxBody [data-ctx="del"]').click();
+  expect(await saved(page)).toEqual([]);
+});

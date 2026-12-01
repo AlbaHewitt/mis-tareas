@@ -75,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '42';
+document.documentElement.dataset.v = '43';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -1594,6 +1594,15 @@ const DOTS = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><c
 const trashBtn = t => `<button class="sqbtn danger" type="button" data-dact="del" data-id="${t.id}" aria-label="Borrar ${esc(t.title)}" title="Borrar">${TRASH}</button>`;
 // Al lado de cada tarea: editar y el menú de más cosas
 const rowActs = (id, title) => `<span class="tacts"><button type="button" class="tbtn2" data-act="tedit" data-id="${id}" aria-label="Editar ${esc(title)}" title="Editar">${SLIDERS}</button><button type="button" class="tbtn2" data-act="tmenu" data-id="${id}" aria-label="Más cosas de ${esc(title)}">${DOTS}</button></span>`;
+// Iconos de línea del menú Más (todos del mismo tamaño y grosor)
+const CTXI = Object.fromEntries(Object.entries({
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>', pause: '<path d="M9 5v14M15 5v14"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>',
+  photo: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/>',
+  draw: '<path d="M4 18c3-6 5.5-9 7.5-9 2.5 0 .5 6 3 6 1.5 0 3-2 5.5-5"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4L11.5 6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.3-1.2"/>',
+}).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
 const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const editBtn = (act, label, id = '', open = false) => `<button class="iconbtn${open ? ' on' : ''}" data-act="${act}"${id ? ` data-id="${id}"` : ''} aria-label="${label}" aria-pressed="${open}">${PENCIL}</button>`;
 let sleepEdit = null;
@@ -3060,7 +3069,7 @@ $('#detailBody').addEventListener('click', e => {
   else if (dact === 'flag') { const t = tasks.find(x => x.id === id); if (t) { setFlag(t, !t.flag); renderDetails(); } }
   else if (dact === 'doing') { const t = tasks.find(x => x.id === id); if (t) { setStatus(t, t.status === 'doing' ? '' : 'doing'); renderDetails(); } }
   else if (dact === 'dup') { closeSheets(); duplicateTask(id); }
-  else if (dact === 'more') openCtx(id);
+  else if (dact === 'more') openCtx(id, true);
   else if (dact === 'del') { closeSheets(); remove(id); }
   else if (dact === 'draw') openDraw(null, async data => { const fid = await putFile(data, 'draw'); setPhotoList({ kind: 'task', id }, [...photoList({ kind: 'task', id }), fid]); renderDetails(); });
   else if (dact === 'link') openLinkPicker({ k: 'task', id });
@@ -3521,19 +3530,20 @@ function duplicateTask(id, date) {
 }
 
 // ---------- Menú al mantener pulsada una tarea ----------
-let ctxId = null;
-function openCtx(id) { if (!tasks.some(x => x.id === id)) return; ctxId = id; renderCtx(); openSheet('#ctxSheet'); }
+let ctxId = null, ctxFromDetail = false;
+// Desde la ficha la papelera ya está a la vista; desde la fila (⋯ o mantener pulsado), Borrar va al final del menú
+function openCtx(id, fromDetail = false) { if (!tasks.some(x => x.id === id)) return; ctxId = id; ctxFromDetail = fromDetail; renderCtx(); openSheet('#ctxSheet'); }
 function renderCtx() {
   const t = tasks.find(x => x.id === ctxId); if (!t) return closeSheets();
-  const parts = children(t.id).length, b = (a, icon, label, cls = '') => `<button type="button" class="${cls}" data-ctx="${a}"><span class="mi">${icon}</span>${label}</button>`;
+  const parts = children(t.id).length, b = (a, icon, label, cls = '') => `<button type="button" class="${cls}" data-ctx="${a}"><span class="mi">${CTXI[icon]}</span>${label}</button>`;
   $('#ctxTitle').textContent = t.title;
   $('#ctxBody').innerHTML = [
-    !t.done && !parts ? b('doing', t.status === 'doing' ? '⏸' : '▶', t.status === 'doing' ? 'Ya no la estoy haciendo' : 'La estoy haciendo') : '',
-    b('dup', '⧉', 'Duplicar'),
-    `<label class="ctxdate"><span class="mi">📷</span>Añadir una foto<input type="file" accept="image/*" multiple data-ctxphoto="${t.parentId ? t.parentId : t.id}" aria-label="Añadir una foto"></label>`,
-    b('draw', '✏️', 'Dibujar'),
-    b('link', '🔗', 'Enlazar con una nota, proyecto, libro…'),
-    on('temporizador') && !t.done && !parts.length ? b('timer', '⏱', 'Concentrarme en ella') : '',
+    !t.done && !parts ? (t.status === 'doing' ? b('stop', 'pause', 'Ya no la estoy haciendo') : b('start', 'play', on('temporizador') ? 'Empezar ahora (con temporizador)' : 'Empezar ahora')) : '',
+    b('dup', 'copy', 'Duplicar'),
+    `<label class="ctxdate"><span class="mi">${CTXI.photo}</span>Añadir una foto<input type="file" accept="image/*" multiple data-ctxphoto="${t.parentId ? t.parentId : t.id}" aria-label="Añadir una foto"></label>`,
+    b('draw', 'draw', 'Dibujar'),
+    b('link', 'link', 'Enlazar con una nota, libro…'),
+    ctxFromDetail ? '' : b('del', 'trash', 'Borrar', 'danger'),
   ].join('');
 }
 $('#ctxBody').addEventListener('click', e => {
@@ -3548,6 +3558,9 @@ $('#ctxBody').addEventListener('click', e => {
   if (a === 'draw') { closeSheets(); openDraw(null, async data => { const fid = await putFile(data, 'draw'); setPhotoList({ kind: 'task', id: root.id }, [...photoList({ kind: 'task', id: root.id }), fid]); }); return; }
   closeSheets();
   if (a === 'timer') { openTimer(t.id); return; }
+  // Empezar: queda como "haciendo" y, si usas el temporizador, se abre para concentrarte
+  if (a === 'start') { setStatus(t, 'doing'); if (on('temporizador')) openTimer(t.id); return; }
+  if (a === 'stop') { setStatus(t, ''); return; }
   if (a.startsWith('mv-')) { moveTasks([t], a.slice(3)); return; }
   if (a === 'done') toggle(t.id);
   else if (a === 'flag') setFlag(t, !t.flag);

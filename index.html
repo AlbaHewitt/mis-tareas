@@ -930,7 +930,10 @@
   li.task, .kcard { -webkit-touch-callout: none; }
   .mcell.drop { outline: 2px solid var(--accent); background: var(--accent-soft); }
   /* Menú de una tarea */
-  #ctxBody .mi { width: 24px; text-align: center; }
+  #ctxBody .mi { width: 22px; height: 22px; display: grid; place-items: center; flex: none; color: var(--muted); }
+  #ctxBody .mi svg { width: 20px; height: 20px; }
+  #ctxBody button, #ctxBody .ctxdate { font: inherit; font-size: 16px; font-weight: 600; color: var(--text); min-height: 52px; padding: 0 16px; gap: 14px; }
+  #ctxBody .danger, #ctxBody .danger .mi { color: var(--danger); }
   .ctxdate { display: flex; align-items: center; gap: 12px; padding: 12px 14px; position: relative; cursor: pointer; }
   .ctxdate input { position: absolute; inset: 0; opacity: 0; width: 100%; }
   /* Bandera, "haciendo", proyecto */
