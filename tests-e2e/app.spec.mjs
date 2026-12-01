@@ -210,3 +210,22 @@ test('una tarea nueva empieza vacía: sin fecha, sin categoría y sin tiempo', a
   await expect(page.locator('#toastText')).toHaveText('Añadida: sin fecha, en Listas');
   expect((await saved(page))[0]).toMatchObject({ title: 'Llamar a la abuela', date: '', cat: '', minutes: null, flag: false });
 });
+
+test('importar un plan con partes: cada asignatura es una tarea y cada día una parte de 60 ⭐ por hora', async ({ page }) => {
+  await addTask(page, 'repasar apuntes #estudio');
+  await page.evaluate(() => document.querySelector('#openIO').click());
+  const csv = '﻿Título;Parte de;Fecha;Hora;Fin;Categoría;Tipo;Minutos;Notas\n'
+    + 'Algorítmica;;;;;Estudio;tarea;;Examen el 21\n'
+    + '1 h · Tema 4 · Newton;Algorítmica;2030-01-07;;;Estudio;tarea;60;\n'
+    + '2 h · Tema 5 · Gauss;Algorítmica;2030-01-08;;;Estudio;tarea;120;\n'
+    + 'Examen 2 de Algorítmica;;2030-01-12;15:00;17:00;Estudio;evento;;\n';
+  await page.locator('#ioFile').setInputFiles({ name: 'plan.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.locator('[data-io-replace]').check();
+  await page.locator('[data-io="doimport"]').click();
+  const all = await saved(page), par = all.find(t => t.title === 'Algorítmica');
+  expect(all.find(t => t.title === 'Repasar apuntes')).toBeUndefined();
+  expect(par).toMatchObject({ date: '', notes: 'Examen el 21' }); expect(par.parentId || '').toBe('');
+  const parts = all.filter(t => t.parentId === par.id).sort((a, b) => a.order - b.order);
+  expect(parts.map(p => [p.title, p.date, p.minutes, p.order])).toEqual([['1 h · Tema 4 · Newton', '2030-01-07', 60, 0], ['2 h · Tema 5 · Gauss', '2030-01-08', 120, 1]]);
+  expect(all.find(t => t.title === 'Examen 2 de Algorítmica')).toMatchObject({ kind: 'evento', time: '15:00', endTime: '17:00' });
+});

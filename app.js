@@ -75,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '39';
+document.documentElement.dataset.v = '40';
 // ---------- Registro de errores (se ve en ⋯ → Ayuda) ----------
 const EKEY = 'mis-tareas-errores';
 function logError(msg, where) {
@@ -4693,20 +4693,26 @@ function prepareImport(label, raw) {
     let x = { ...t };
     if (x.parse) { const p = parseQuick(x.when ? `${x.title} ${x.when}` : x.title, cats); x = { ...x, title: p.title || x.title, date: p.date || x.date || '', time: p.time || x.time || '', endTime: p.endTime || '', repeat: p.repeat || '', days: p.days || [], every: p.every || 1, nth: p.nth || null, nthDay: p.nthDay ?? null, flag: x.flag || !!p.prio, tags: [...(x.tags || []), ...(p.tags || [])], cat: p.cat || '' }; if (x.repeat && !x.date) x.date = todayISO(); }
     const named = x.catName && cats.find(c => fold(c.name) === fold(x.catName) || c.id === fold(x.catName));
-    return { id: x.id || uid(), title: x.title, cat: named?.id || x.cat || guessCat(x.title) || '', date: x.date || '', time: x.date ? x.time || '' : '', endTime: x.date && x.time ? (x.endTime || hhmm(toMin(x.time) + 60)) : '',
+    return { id: x.id || uid(), title: x.title, kind: x.kind || '', minutes: Number(x.minutes) > 0 ? Number(x.minutes) : null, parentTitle: x.parentTitle || '', cat: named?.id || x.cat || guessCat(x.title) || '', date: x.date || '', time: x.date ? x.time || '' : '', endTime: x.date && x.time ? (x.endTime || hhmm(toMin(x.time) + 60)) : '',
       repeat: x.date ? x.repeat || '' : '', days: x.days || [], every: x.every || 1, nth: x.nth || null, nthDay: x.nthDay ?? null, until: x.until || '', loc: x.loc || '', notes: x.notes || '', flag: !!x.flag,
       tags: (x.tags || []).map(normTag).filter(Boolean), done: !!x.done, doneAt: x.done ? Date.now() : null, created: Date.now() };
   });
+  // Partes ("Parte de" en el CSV): se cuelgan de su tarea, en el orden del archivo
+  const order = {};
+  list.forEach(t => { if (!t.parentTitle) return; const par = list.find(o => !o.parentTitle && fold(o.title) === fold(t.parentTitle));
+    if (par) { t.parentId = par.id; t.order = order[par.id] = (order[par.id] ?? -1) + 1; } });
+  list.forEach(t => { delete t.parentTitle; });
   // Si todo lo que llega es de una misma categoría, se ofrece cambiar las pendientes de esa categoría por lo nuevo
   const one = list.length && list.every(t => t.cat && t.cat === list[0].cat) ? list[0].cat : '';
   const old = one ? tasks.filter(t => !t.done && !t.parentId && t.cat === one) : [], oldIds = new Set(old.map(t => t.id));
   const same = (o, t) => o.id === t.id || (fold(o.title) === fold(t.title) && (o.date || '') === t.date && (o.time || '') === t.time);
-  const kept = list.filter(t => { if (tasks.some(o => !oldIds.has(o.id) && same(o, t))) { skipped++; return false; } t._dup = old.some(o => same(o, t)); return true; });
+  let kept = list.filter(t => { if (tasks.some(o => !oldIds.has(o.id) && same(o, t))) { skipped++; return false; } t._dup = old.some(o => same(o, t)); return true; });
+  const keptIds = new Set(kept.map(t => t.id)); kept = kept.filter(t => !t.parentId || keptIds.has(t.parentId)); // sin su tarea, una parte no entra
   kept.forEach(alignStart);
   ioPending = { label, list: kept, skipped, replace: old.length ? { cat: one, list: old } : null, replaceOn: false }; renderIO();
 }
 // Lo que se importará: sin cambiar, lo que ya tienes no se repite; al cambiar, entra todo
-const ioList = () => (ioPending?.list || []).filter(t => ioPending.replaceOn || !t._dup);
+const ioList = () => { const l = (ioPending?.list || []).filter(t => ioPending.replaceOn || !t._dup), ids = new Set(l.map(t => t.id)); return l.filter(t => !t.parentId || ids.has(t.parentId)); };
 function doImport() {
   const l = ioList().map(({ _dup, ...t }) => t); if (!l.length) return;
   let snaps = null, tid = null;
