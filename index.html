@@ -799,6 +799,16 @@
   .menubtn .dot.none { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
   .menubtn .updown { width: 9px; height: 14px; color: var(--muted); margin-left: 2px; }
   button.pickbtn { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  /* Detalle de una tarea: bandera arriba y papelera junto a "Hecha" */
+  .dhead { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+  .dflag { width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--sunken); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+  .dflag svg { width: 18px; height: 18px; }
+  .dflag[aria-pressed=true] { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); color: var(--danger); }
+  .dflag[aria-pressed=true] svg path:last-child { fill: currentColor; }
+  .donerow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .donerow.three { grid-template-columns: 1fr 1fr auto; }
+  .sqbtn { width: 48px; min-height: 44px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--danger); display: grid; place-items: center; cursor: pointer; padding: 0; }
+  .sqbtn svg { width: 20px; height: 20px; }
   .iosmenu-back { position: fixed; inset: 0; z-index: 300; }
   .iosmenu { position: fixed; z-index: 301; min-width: 230px; max-width: min(300px, calc(100vw - 24px)); max-height: min(62vh, 460px); overflow: auto; overscroll-behavior: contain;
     background: color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
@@ -812,6 +822,24 @@
   .iosmenu .dot.none { box-shadow: inset 0 0 0 1.5px var(--muted); }
   .iosmenu .sep { height: 7px; background: color-mix(in srgb, var(--text) 7%, transparent); }
   .iosmenu .mh { padding: 8px 16px 6px 36px; font-size: 12.5px; color: var(--muted); }
+  /* Al pulsar, se nota: todo lo que se toca se oscurece un poco (y lo pequeño, además, se encoge) */
+  button, summary, label.pickbtn, .ctxdate, [data-act], [data-dact], [data-ctx], [data-io], [data-q], [data-mv] { transition: transform .1s ease, box-shadow .1s ease; }
+  :is(button, summary, label.pickbtn, .ctxdate, .chip, .lrow, .xb, .body[data-act], .cblk, .cchip, .xtoggle, .hableft, [data-act], [data-dact], [data-ctx]):active:not(:disabled):not(.cg-col) { box-shadow: inset 0 0 0 999px color-mix(in srgb, currentColor 13%, transparent); }
+  :is(.btn, .chip, .iconbtn, .tbtn2, .sqbtn, .seg, .menubtn, .pickbtn, .ctxdate, .more, .chev, .pyear, .lrow, .hableft, #kindSeg button, .menu button):active:not(:disabled) { transform: scale(.96); }
+  .menu .ctxdate { background: var(--sunken); border-radius: 12px; padding: 14px; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { :is(button, summary, label.pickbtn, .ctxdate):active { transform: none !important; } }
+  /* Editar y ⋯ al lado de cada tarea; papelera junto a Hecha */
+  .tacts { display: flex; gap: 4px; flex: none; align-self: center; }
+  .tbtn2 { width: 30px; height: 30px; border: 0; border-radius: 9px; background: var(--sunken); color: var(--muted); display: grid; place-items: center; padding: 0; cursor: pointer; }
+  .tbtn2 svg { width: 16px; height: 16px; }
+  #detailBody .btn.iconly svg, .btn.iconly svg { width: 22px; height: 22px; vertical-align: middle; }
+  .tbtn2:active { background: var(--border); color: var(--text); }
+  .donerow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: stretch; }
+  .donerow.three { grid-template-columns: 1fr 1fr auto; }
+  .sqbtn { width: 48px; min-height: 44px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); display: grid; place-items: center; padding: 0; cursor: pointer; }
+  .sqbtn svg { width: 20px; height: 20px; }
+  .sqbtn.danger { color: var(--danger); }
+  .sqbtn:active { background: var(--sunken); }
   .chk { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
   .chk input { width: 20px; height: 20px; accent-color: var(--accent); }
   .tl2.editing .tl2i { cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; flex-wrap: wrap; align-content: flex-start; }
@@ -1302,7 +1330,7 @@
 <div class="sheet" id="detailSheet" hidden>
   <div class="grab"></div>
   <div class="inner">
-    <div class="sheet-head"><h3 id="detailTitle"></h3><button type="button" class="btn ghost" data-close>Cerrar</button></div>
+    <div class="sheet-head"><h3 id="detailTitle"></h3><span class="dhead"><button type="button" class="dflag" id="detailFlag" aria-pressed="false" aria-label="Poner bandera" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></button><button type="button" class="btn ghost" data-close>Cerrar</button></span></div>
     <div id="detailBody" style="display:grid;gap:12px"></div>
   </div>
 </div>

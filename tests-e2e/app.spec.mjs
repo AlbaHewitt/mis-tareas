@@ -107,8 +107,11 @@ test('Hábitos: los de ejemplo se crean y se marcan', async ({ page }) => {
 test('Compra: varias cosas con comas se ordenan por secciones', async ({ page }) => {
   await tab(page, 'sinfecha').click();
   await page.locator('[data-act="lsel"][data-k="compra"]').click();
-  await page.locator('#shopInput').fill('leche, pan, manzanas');
-  await page.locator('#shopInput').press('Enter');
+  // Que Safari no ofrezca la tarjeta al escribir en la lista
+  await expect(page.locator('#listAddText')).toHaveAttribute('autocomplete', 'off');
+  await expect(page.locator('#title')).toHaveAttribute('autocomplete', 'off');
+  await page.locator('#listAddText').fill('leche, pan, manzanas');
+  await page.locator('#listAddText').press('Enter');
   await expect(page.locator('.shoplist')).toHaveCount(3);
   // Sin cuenta no se puede compartir, así que el botón no sale
   await expect(page.locator('[data-act="shopshare"]')).toHaveCount(0);

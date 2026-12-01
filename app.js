@@ -75,7 +75,14 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '40';
+document.documentElement.dataset.v = '42';
+// Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
+document.addEventListener('touchstart', () => {}, { passive: true });
+// Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
+// todo campo de texto sin un autocompletado propio (correo, contraseña, nombre) se marca para que no lo haga
+const noAutofill = root => root.querySelectorAll?.('input:not([autocomplete]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]):not([type=hidden]), textarea:not([autocomplete])').forEach(i => i.setAttribute('autocomplete', 'off'));
+noAutofill(document);
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && (n.matches?.('input, textarea') ? noAutofill(n.parentNode || n) : noAutofill(n))))).observe(document.body, { childList: true, subtree: true });
 // ---------- Registro de errores (se ve en ⋯ → Ayuda) ----------
 const EKEY = 'mis-tareas-errores';
 function logError(msg, where) {
@@ -1121,7 +1128,7 @@ $('#fab').addEventListener('click', () => {
   if (query) return openForm(null);
   if (view === 'habitos') return openHabit(null);
   if (view === 'notas') return openNote(null);
-  if (view === 'sinfecha' && listSel === 'compra') { $('#shopInput')?.focus(); return; }
+  if (view === 'sinfecha' && listSel === 'compra') { $('#listAddText')?.focus(); return; }
   openForm(null);
 });
 $('#taskSheet').addEventListener('submit', e => {
@@ -1581,6 +1588,12 @@ function clearSleep(id) {
   const d = todayISO(); if (h.log[d] === 1) addPoints(-habitPoints(h));
   delete h.log[d]; delete h.nights[d]; store.setSleep(h, d, null).catch(writeFailed); render();
 }
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+const SLIDERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12.5M20.5 6H21M3 12h3.5M11.5 12H21M3 18h9.5M17.5 18H21"/><circle cx="18" cy="6" r="2.5"/><circle cx="9" cy="12" r="2.5"/><circle cx="15" cy="18" r="2.5"/></svg>';
+const DOTS = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+const trashBtn = t => `<button class="sqbtn danger" type="button" data-dact="del" data-id="${t.id}" aria-label="Borrar ${esc(t.title)}" title="Borrar">${TRASH}</button>`;
+// Al lado de cada tarea: editar y el menú de más cosas
+const rowActs = (id, title) => `<span class="tacts"><button type="button" class="tbtn2" data-act="tedit" data-id="${id}" aria-label="Editar ${esc(title)}" title="Editar">${SLIDERS}</button><button type="button" class="tbtn2" data-act="tmenu" data-id="${id}" aria-label="Más cosas de ${esc(title)}">${DOTS}</button></span>`;
 const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const editBtn = (act, label, id = '', open = false) => `<button class="iconbtn${open ? ' on' : ''}" data-act="${act}"${id ? ` data-id="${id}"` : ''} aria-label="${label}" aria-pressed="${open}">${PENCIL}</button>`;
 let sleepEdit = null;
@@ -3027,10 +3040,10 @@ function renderDetails() {
     ${parts.length ? `<div class="dprog"><span class="pbar"><i style="width:${pr.total ? pr.done / pr.total * 100 : 0}%"></i></span>${pr.done}/${pr.total} partes</div>
       <ul class="dparts">${parts.map(p => `<li class="${p.done ? 'done' : ''} ${p.id === t.id && t.parentId ? 'me' : ''}" style="--c:${colorVar(c.color)}"><button class="check" data-dact="toggle" data-id="${p.id}" aria-label="${p.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(p.title)}">${TICK('var(--surface)')}</button>
         <span><b>${esc(p.title)}</b><small>${p.date ? friendlyDate(p.date) : 'Sin fecha'}${p.time ? ' · ' + p.time : ''} · ⭐ ${partPoints(p)}</small></span></li>`).join('')}</ul>`
-      : `<button class="btn primary block" type="button" data-dact="toggle" data-id="${t.id}">${t.done ? 'Marcar como pendiente' : '✓ Hecha'}</button>`}
+      : `<div class="donerow"><button class="btn primary block" type="button" data-dact="toggle" data-id="${t.id}">${t.done ? 'Marcar como pendiente' : '✓ Hecha'}</button>${trashBtn(t)}</div>`}
     ${photosHTML(root.photos || [], `data-ptask="${root.id}"`)}
     ${linksHTML(root.links, { k: 'task', id: root.id })}
-    <div class="grid2"><button class="btn" type="button" data-dact="edit" data-id="${root.id}">${PENCIL} Editar</button><button class="btn" type="button" data-dact="more" data-id="${t.id}">⋯ Más</button></div>`;
+    <div class="${parts.length ? 'donerow three' : 'grid2'}"><button class="btn iconly" type="button" data-dact="edit" data-id="${root.id}" aria-label="Editar" title="Editar">${SLIDERS}</button><button class="btn iconly" type="button" data-dact="more" data-id="${t.id}" aria-label="Más" title="Más">${DOTS}</button>${parts.length ? trashBtn(t) : ''}</div>`;
   hydrateImgs(body);
 }
 const detailRoot = () => { const t = tasks.find(x => x.id === detailId); return t ? (t.parentId ? tasks.find(p => p.id === t.parentId) || t : t) : null; };
@@ -3048,6 +3061,7 @@ $('#detailBody').addEventListener('click', e => {
   else if (dact === 'doing') { const t = tasks.find(x => x.id === id); if (t) { setStatus(t, t.status === 'doing' ? '' : 'doing'); renderDetails(); } }
   else if (dact === 'dup') { closeSheets(); duplicateTask(id); }
   else if (dact === 'more') openCtx(id);
+  else if (dact === 'del') { closeSheets(); remove(id); }
   else if (dact === 'draw') openDraw(null, async data => { const fid = await putFile(data, 'draw'); setPhotoList({ kind: 'task', id }, [...photoList({ kind: 'task', id }), fid]); renderDetails(); });
   else if (dact === 'link') openLinkPicker({ k: 'task', id });
   else if (dact === 'tag') { closeSheets(); searchTag(el.dataset.t); }
@@ -3163,7 +3177,7 @@ function hoyHTML() {
   else if (!any) html += `<div class="empty"><strong>Nada para hoy</strong><span>Pulsa + y escríbelo como lo dirías: “mañana a las 8 correr” o “llamar al médico el lunes”.</span></div>`;
   const row = (it, cls) => {
     const open = it.multi && openGroups.has(it.key);
-    return `<div class="xrow ${cls}">${ckBtn(it)}<span class="xb" data-act="${it.multi ? 'gopen' : 'details'}" data-id="${it.id}" data-key="${it.key || ''}">${itemText(it)}</span>${it.multi ? `<button class="chev${open ? ' open' : ''}" data-act="gopen" data-key="${it.key}" aria-label="Ver las partes" aria-expanded="${open}">›</button>` : ''}</div>
+    return `<div class="xrow ${cls}">${ckBtn(it)}<span class="xb" data-act="${it.multi ? 'gopen' : 'details'}" data-id="${it.id}" data-key="${it.key || ''}">${itemText(it)}</span>${it.multi ? `<button class="chev${open ? ' open' : ''}" data-act="gopen" data-key="${it.key}" aria-label="Ver las partes" aria-expanded="${open}">›</button>` : rowActs(it.id, it.title)}</div>
       ${open ? `<div class="xsub">${it.members.map(m => `<div class="xrow sub ${m.done ? 'done' : ''}">${ckBtn({ ids: [m.id], color: it.color, done: m.done, title: m.title })}<span class="xb" data-act="details" data-id="${m.id}"><b>${esc(m.title)}</b></span></div>`).join('')}</div>` : ''}`;
   };
   // Lo que no tiene hora y lo que quedó de otros días: un botón arriba que se despliega
@@ -3514,21 +3528,12 @@ function renderCtx() {
   const parts = children(t.id).length, b = (a, icon, label, cls = '') => `<button type="button" class="${cls}" data-ctx="${a}"><span class="mi">${icon}</span>${label}</button>`;
   $('#ctxTitle').textContent = t.title;
   $('#ctxBody').innerHTML = [
-    parts ? '' : b('done', '✓', t.done ? 'Marcar como pendiente' : 'Marcar como hecha'),
-    b('flag', '🚩', t.flag ? 'Quitar la bandera' : 'Poner bandera'),
     !t.done && !parts ? b('doing', t.status === 'doing' ? '⏸' : '▶', t.status === 'doing' ? 'Ya no la estoy haciendo' : 'La estoy haciendo') : '',
-    !t.done && !parts.length && t.date !== todayISO() ? b('mv-hoy', '↪', 'Pasar a hoy') : '',
-    !t.done && !parts.length ? b('mv-manana', '↪', 'Pasar a mañana') : '',
-    !t.done && !parts.length && t.date ? b('mv-none', '↪', 'Quitarle la fecha') : '',
     b('dup', '⧉', 'Duplicar'),
-    `<label class="ctxdate"><span class="mi">📅</span>Copiar a otro día…<input type="date" data-ctxd="copy" aria-label="Copiar a otro día"></label>`,
-    `<label class="ctxdate"><span class="mi">↪</span>Mover a otro día…<input type="date" data-ctxd="move" value="${t.date || ''}" aria-label="Mover a otro día"></label>`,
     `<label class="ctxdate"><span class="mi">📷</span>Añadir una foto<input type="file" accept="image/*" multiple data-ctxphoto="${t.parentId ? t.parentId : t.id}" aria-label="Añadir una foto"></label>`,
     b('draw', '✏️', 'Dibujar'),
     b('link', '🔗', 'Enlazar con una nota, proyecto, libro…'),
     on('temporizador') && !t.done && !parts.length ? b('timer', '⏱', 'Concentrarme en ella') : '',
-    b('edit', '✎', 'Editar'),
-    b('del', '🗑', 'Borrar', 'danger'),
   ].join('');
 }
 $('#ctxBody').addEventListener('click', e => {
@@ -3563,7 +3568,7 @@ $('#ctxBody').addEventListener('change', e => {
 let lpPress = null, lift = null;
 $('#list').addEventListener('pointerdown', e => {
   if (e.button > 0 || hoyEdit || !e.isPrimary) return;
-  const el = e.target.closest('li.task[data-id], .kcard[data-id]'); if (!el || e.target.closest('.check, input')) return;
+  const el = e.target.closest('li.task[data-id], .kcard[data-id]'); if (!el || e.target.closest('.check, input, .tacts')) return;
   const p = { el, id: el.dataset.id, x: e.clientX, y: e.clientY, card: el.classList.contains('kcard') };
   p.timer = setTimeout(() => { if (lpPress === p) { lpPress = null; liftBegin(p); } }, HOLD_MS + 60);
   lpPress = p;
@@ -3741,7 +3746,7 @@ const shopRowHTML = s => `<div class="shoprow${s.done ? ' done' : ''}" style="--
   + (shopEdit === s.id ? `<div class="shopedit"><span class="label">¿En qué sección va?</span><div class="chips wrap">${SHOP_SECS.map(([k, i, n]) => `<button type="button" class="chip ${s.sec === k ? 'on' : ''}" data-act="shopsec" data-id="${s.id}" data-sec="${k}">${i} ${n}</button>`).join('')}</div><button type="button" class="btn danger small" data-act="shopdel" data-id="${s.id}">Quitar de la lista</button></div>` : '');
 function shopHTML() {
   const pend = shop.filter(s => !s.done), done = shop.filter(s => s.done);
-  let h = `<div class="chips" style="margin:0 0 8px"><button class="chip" data-act="shopfrom">📋 Añadir desde una lista de Notas</button>${store.fb ? `<button class="chip" data-act="shopshare" aria-pressed="${!!shopCode}">👥 ${shopCode ? 'Compartida' : 'Compartir'}</button>` : ''}</div><form class="quick" id="shopForm"><input class="inp" type="text" id="shopInput" placeholder="Añadir… (varias con comas: leche, pan, huevos)" aria-label="Añadir a la compra" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">+</button></form>`;
+  let h = `<div class="chips" style="margin:0 0 8px"><button class="chip" data-act="shopfrom">📋 Añadir desde una lista de Notas</button>${store.fb ? `<button class="chip" data-act="shopshare" aria-pressed="${!!shopCode}">👥 ${shopCode ? 'Compartida' : 'Compartir'}</button>` : ''}</div><form class="quick" id="listAddForm"><input class="inp" type="text" id="listAddText" placeholder="Añadir… (varias con comas: leche, pan, huevos)" aria-label="Añadir a la lista" name="nota-lista" autocomplete="off" autocorrect="on" data-1p-ignore data-lpignore="true" data-form-type="other" enterkeyhint="done"><button class="btn primary" type="submit">+</button></form>`;
   if (!shop.length) return h + '<div class="empty"><strong>La lista está vacía</strong><span>Escribe lo que necesitas y lo ordeno por secciones del súper. Toca una cosa para cambiarla de sección.</span></div>';
   SHOP_SECS.forEach(([sec, icon, name]) => {
     const l = pend.filter(s => s.sec === sec).sort((a, b) => a.order - b.order); if (!l.length) return;
@@ -3752,9 +3757,9 @@ function shopHTML() {
   return h;
 }
 document.addEventListener('submit', e => {
-  if (e.target.id !== 'shopForm') return;
+  if (e.target.id !== 'listAddForm') return;
   e.preventDefault();
-  const names = $('#shopInput').value.split(/[,\n;]+/).map(s => s.trim()).filter(Boolean); if (!names.length) return;
+  const names = $('#listAddText').value.split(/[,\n;]+/).map(s => s.trim()).filter(Boolean); if (!names.length) return;
   const learned = extra.prefs.shopMap || {}, have = new Set(shop.filter(s => !s.done).map(s => shopKey(s.name))); let added = 0;
   names.forEach((name, i) => {
     const old = shop.find(s => s.done && shopKey(s.name) === shopKey(name));
@@ -3762,8 +3767,8 @@ document.addEventListener('submit', e => {
     if (old) { saveRow('shop', { ...old, done: false, order: Date.now() + i }); added++; return; }
     saveRow('shop', { id: 's' + uid(), name: cap(name), sec: shopSection(name, learned), done: false, order: Date.now() + i }); added++;
   });
-  $('#shopInput').value = ''; if (!added) showToast('Ya estaba en la lista');
-  render(); $('#shopInput')?.focus();
+  $('#listAddText').value = ''; if (!added) showToast('Ya estaba en la lista');
+  render(); $('#listAddText')?.focus();
 });
 
 // ---------- Compartir la compra ----------
@@ -4936,7 +4941,7 @@ function taskHTML(x) {
     <div class="row">
       <button class="check" data-act="toggle" data-id="${x.id}" aria-label="${x.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(x.title)}">${TICK('var(--surface)')}</button>
       <div class="body" data-act="details" data-id="${x.id}"><div class="t">${parent ? `${esc(parent.title)}<small class="tsub">${esc(x.title)}</small>` : esc(x.title)}</div><div class="meta">${meta}</div>${x.notes ? `<div class="notes">${esc(x.notes)}</div>` : ''}</div>
-      <button class="more" data-act="details" data-id="${x.id}" aria-label="Ver ${esc(x.title)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      ${rowActs(x.id, x.title)}
     </div></li>`;
 }
 const groupedOrFlat = list => {
@@ -5086,7 +5091,7 @@ function renderMain() {
     $('#clearDone').hidden = !(v === 'hechas' && showDone && done.length);
   }
   // Si estabas escribiendo en la bandeja, no se pierde lo escrito al refrescar
-  const ae = document.activeElement, keep = ['quickInput', 'shopInput', 'noteSearch', 'folderInput'].includes(ae?.id) ? { id: ae.id, v: ae.value, s: ae.selectionStart } : null;
+  const ae = document.activeElement, keep = ['quickInput', 'listAddText', 'noteSearch', 'folderInput'].includes(ae?.id) ? { id: ae.id, v: ae.value, s: ae.selectionStart } : null;
   $('#list').innerHTML = html;
   if (keep) { const el = $('#' + keep.id); if (el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} } }
   hydrateImgs($('#list'));
@@ -5114,6 +5119,8 @@ $('#list').addEventListener('click', e => {
   else if (act === 'gtoggle') toggleMany(idsOf(el.dataset.ids));
   else if (act === 'gopen') { const k = el.dataset.key; openGroups.has(k) ? openGroups.delete(k) : openGroups.add(k); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'details') openDetails(id);
+  else if (act === 'tedit') openForm(id);
+  else if (act === 'tmenu') openCtx(id);
   else if (act === 'rall') toggleRoutineAll(id);
   else if (act === 'rdetails') openRoutineDetails(id);
   else if (act === 'hoyedit') { hoyEdit = true; $('#scroller').scrollTop = 0; render(); }
