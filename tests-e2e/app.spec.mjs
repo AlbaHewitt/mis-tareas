@@ -309,7 +309,7 @@ test('apuntar algo que hiciste otro día: cuenta en ese día y a esa hora', asyn
   await expect(page.locator('#toastText')).toContainText('Apuntada como hecha');
   const t = (await saved(page)).find(x => x.title === 'Correr 5 km');
   expect(t).toMatchObject({ done: true, date: day, ptsDay: day, time: '18:00' });
-  expect(new Date(t.doneAt).getHours()).toBe(19);
+  expect(await page.evaluate(ms => new Date(ms).getHours(), t.doneAt)).toBe(19); // la hora vista desde la app (Madrid)
   const pts = await page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-puntos')).days);
   expect(pts[day]).toBe(t.pts);
 });
