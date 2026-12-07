@@ -59,7 +59,9 @@ test('lo que lleva bandera se ve siempre en Hoy y se completa con un toque', asy
   await addTask(page, 'llamar al dentista a las 17');
   await addTask(page, 'hoy estudiar tema 3 !');
   const row = page.locator('.xlist.flagged');
-  await expect(row).toContainText('🚩');
+  // La bandera es un icono de líneas, no un emoticono
+  await expect(row.locator('svg.ic.flagic')).toHaveCount(1);
+  await expect(row).not.toContainText('🚩');
   await expect(row).toContainText('Estudiar tema 3');
   await expect(tab(page, 'hoy').locator('.badge')).toBeHidden();
   await page.getByRole('button', { name: 'Completar: Estudiar tema 3' }).click();
@@ -101,7 +103,8 @@ test('Hábitos: los de ejemplo se crean y se marcan', async ({ page }) => {
   await page.locator('[data-act="hseed"]').click();
   const first = page.locator('#list [data-act="hok"]').first();
   await first.click();
-  await expect(page.locator('#toastText')).toContainText('⭐');
+  await expect(page.locator('#toastText .ic')).toHaveCount(1);
+  await expect(page.locator('#toastText')).not.toContainText('⭐');
 });
 
 test('Compra: varias cosas con comas se ordenan por secciones', async ({ page }) => {
@@ -118,7 +121,8 @@ test('Compra: varias cosas con comas se ordenan por secciones', async ({ page })
 });
 
 test('todas las pestañas se abren sin errores', async ({ page }) => {
-  for (const v of ['semana', 'habitos', 'sinfecha', 'notas', 'hechas', 'hoy']) {
+  await expect(tab(page, 'notas')).toHaveCount(0);
+  for (const v of ['semana', 'habitos', 'sinfecha', 'hechas', 'hoy']) {
     await tab(page, v).click();
     await expect(tab(page, v)).toHaveAttribute('aria-selected', 'true');
   }
@@ -249,4 +253,63 @@ test('el ⋯ de cada tarea: empezar (haciendo) y borrar; desde la ficha, la pape
   await page.locator('.xrow [data-act="tmenu"]').first().click();
   await page.locator('#ctxBody [data-ctx="del"]').click();
   expect(await saved(page)).toEqual([]);
+});
+
+test('sin sueño, sin ánimo y sin filtro en Progreso', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'h1', name: 'Rutina de sueño', kind: 'sleep', minutes: 20, bed: '23:30', wakeWk: '07:15', wakeWe: '08:15', hours: 7.5, tol: 15, log: {}, nights: {} }]));
+    localStorage.setItem('mis-tareas-mood', JSON.stringify({ '2026-01-02': { m: 4 } }));
+  });
+  await page.reload();
+  await expect(page.locator('#list')).not.toContainText('¿Qué tal hoy?');
+  await expect(page.locator('#list')).not.toContainText('dormido');
+  await tab(page, 'habitos').click();
+  await expect(page.locator('#list')).not.toContainText('sueño');
+  await tab(page, 'hechas').click();
+  await expect(page.locator('#catBtn')).toBeHidden();
+  await expect(page.locator('#list')).not.toContainText('¿Qué tal hoy?');
+  await expect(page.locator('#list')).not.toContainText('Rutina de sueño');
+});
+
+test('Compra: cambiar el nombre de un apartado, quitarlo, añadir otro y cambiar el nombre de una cosa', async ({ page }) => {
+  await tab(page, 'sinfecha').click();
+  await page.locator('[data-act="lsel"][data-k="compra"]').click();
+  await page.locator('#listAddText').fill('manzanas, leche');
+  await page.locator('#listAddText').press('Enter');
+  await page.locator('[data-act="shopsecs"]').first().click();
+  await page.locator('[data-secname="lacteos"]').fill('Lácteos');
+  await page.locator('[data-secname="lacteos"]').press('Enter');
+  await page.locator('[data-act="secdel"][data-k="fruta"]').click();
+  await expect(page.locator('#toastText')).toContainText('Fruta y verdura');
+  await page.locator('#secAddText').fill('Farmacia');
+  await page.locator('#secAddText').press('Enter');
+  await expect(page.locator('[data-secname]').last()).toHaveValue('Farmacia');
+  await page.locator('.secfoot [data-act="shopsecs"]').click();
+  const groups = await page.locator('#list h2.group span:first-child').allTextContents();
+  expect(groups).toEqual(['Lácteos', 'Otros']);
+  await page.locator('[data-act="shopedit"]', { hasText: 'Leche' }).click();
+  await page.locator('[data-shopname]').fill('Leche sin lactosa');
+  await page.locator('[data-shopname]').press('Enter');
+  await expect(page.locator('#list')).toContainText('Leche sin lactosa');
+});
+
+test('apuntar algo que hiciste otro día: cuenta en ese día y a esa hora', async ({ page }) => {
+  const day = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 2); return d.toISOString().slice(0, 10); });
+  await page.locator('#fab').click();
+  await page.locator('#title').fill('Correr 5 km');
+  await page.locator('#quickRow [data-q="more"]').click();
+  await page.locator('#date').fill(day);
+  await page.locator('#date').dispatchEvent('change');
+  await expect(page.locator('#doneTgl')).toBeVisible();
+  await page.locator('#doneTgl').click();
+  await expect(page.locator('#doneTgl')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#time').fill('18:00');
+  await page.locator('#time').dispatchEvent('change');
+  await page.locator('#submitBtn').click();
+  await expect(page.locator('#toastText')).toContainText('Apuntada como hecha');
+  const t = (await saved(page)).find(x => x.title === 'Correr 5 km');
+  expect(t).toMatchObject({ done: true, date: day, ptsDay: day, time: '18:00' });
+  expect(new Date(t.doneAt).getHours()).toBe(19);
+  const pts = await page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-puntos')).days);
+  expect(pts[day]).toBe(t.pts);
 });

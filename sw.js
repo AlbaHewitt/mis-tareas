@@ -1,8 +1,8 @@
 // Guarda la app para que abra al instante y sin conexión.
 // Sube VERSION cada vez que publiques cambios.
-const VERSION = 'v43';
+const VERSION = 'v44';
 const CACHE = 'mis-tareas-' + VERSION;
-const SHELL = ['./', 'index.html', 'app.js', 'logic.js', 'parse.js', 'cal.js', 'io.js', 'config.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const SHELL = ['./', 'index.html', 'app.js', 'logic.js', 'parse.js', 'cal.js', 'io.js', 'iconos.js', 'config.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 // Al instalar una versión nueva se guardan TODOS sus archivos juntos (pidiéndolos frescos),
 // así nunca se mezcla una página nueva con código viejo.

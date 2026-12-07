@@ -203,6 +203,7 @@
   .label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .field { display: grid; gap: 7px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips > .chip { flex: none; max-width: 100%; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .inp { background: var(--sunken); border: 1px solid transparent; border-radius: 12px; padding: 11px 12px; width: 100%; min-width: 0; -webkit-appearance: none; appearance: none; min-height: 46px; }
   .inp.title { font-size: 18px; font-weight: 700; }
@@ -318,7 +319,11 @@
   .catbar span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 
   /* Formulario: fecha y horas como botones */
-  .daterow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: stretch; }
+  .daterow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+  .daterow #dateBtn { flex: 1 1 170px; }
+  .daterow .donetgl { display: flex; flex-basis: 100%; min-height: 44px; justify-content: center; align-items: center; gap: 8px; font-weight: 600; }
+  .daterow .donetgl[hidden] { display: none; }
+  .daterow .donetgl svg { width: 16px; height: 16px; }
   .daterow .chip { padding: 0 14px; }
   .pickbtn { position: relative; display: flex; align-items: center; gap: 10px; background: var(--sunken); border-radius: 12px; min-height: 46px; padding: 8px 12px; font-weight: 700; overflow: hidden; cursor: pointer; }
   .pickbtn svg { width: 20px; height: 20px; color: var(--accent); flex: none; }
@@ -458,6 +463,24 @@
   .mqi em { font-style: normal; font-size: 11px; color: var(--muted); }
   .mqi .chip { justify-self: start; padding: 3px 8px; font-size: 12px; }
   .planrow { border: 0; background: var(--sunken); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; text-align: left; }
+  .planrow .ptime { display: grid; text-align: right; min-width: 46px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .planrow .ptime b { font-size: 15px; } .planrow .ptime small { font-size: 12px; }
+  .planrow .ptxt { min-width: 0; }
+  .planrow:not(.on) .ptxt b { color: var(--muted); text-decoration: line-through; }
+  .orghint { margin: 4px 2px 10px; }
+  .orgmore { margin-top: 12px; border-radius: 12px; background: var(--sunken); padding: 0 12px; }
+  .orgmore > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 48px; font-weight: 700; }
+  .orgmore > summary::-webkit-details-marker { display: none; }
+  .orgmore > summary span { color: var(--muted); font-weight: 600; }
+  .orgmore > summary span::after { content: " ›"; display: inline-block; transition: transform .2s; }
+  .orgmore[open] > summary span::after { transform: rotate(90deg); }
+  .orgmore .sublist { padding-bottom: 10px; }
+  .orgmore .checkrow { padding: 0 0 12px; }
+  .orgleft { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .orgleft small { color: var(--muted); white-space: nowrap; }
+  .orgadd { display: flex; gap: 10px; align-items: center; text-align: left; border: 0; border-top: 1px solid var(--border); background: none; color: inherit; font: inherit; padding: 10px 0; min-height: 44px; cursor: pointer; }
+  .orgadd .plus { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; flex: none; }
+  .orgfoot { position: sticky; bottom: 0; background: var(--surface); padding: 12px 0 calc(4px + env(safe-area-inset-bottom)); margin-top: 12px; }
   .planrow .box { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--c); display: grid; place-items: center; }
   .planrow .box svg { width: 13px; height: 13px; opacity: 0; }
   .planrow.on .box { background: var(--c); } .planrow.on .box svg { opacity: 1; }
@@ -681,7 +704,7 @@
   .dmove { align-items: center; } .dmove .label { margin-right: 4px; }
   .everyrow { display: flex; align-items: center; gap: 8px; font-weight: 600; }
   .everyrow .inp { width: 4.5em; text-align: center; min-height: 40px; padding: 6px; }
-  details.hgroup > summary { list-style: none; cursor: pointer; }
+  details.hgroup > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font: 600 15px/1.2 var(--f-display); color: var(--muted); margin: 18px 2px 8px; min-height: 32px; }
   details.hgroup > summary::-webkit-details-marker { display: none; }
   details.hgroup > summary span:first-child::after { content: "›"; display: inline-block; margin-left: 8px; transition: transform .2s; color: var(--muted); }
   details.hgroup[open] > summary span:first-child::after { transform: rotate(90deg); }
@@ -807,6 +830,10 @@
   .dflag[aria-pressed=true] svg path:last-child { fill: currentColor; }
   .donerow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
   .donerow.three { grid-template-columns: 1fr 1fr auto; }
+  /* Iconos de líneas (en lugar de emoticonos) */
+  .ic { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -0.2em; flex: none; }
+  .ic + .ic { margin-left: 2px; }
+  .ic.flagic { color: var(--danger); }
   .sqbtn { width: 48px; min-height: 44px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--danger); display: grid; place-items: center; cursor: pointer; padding: 0; }
   .sqbtn svg { width: 20px; height: 20px; }
   .iosmenu-back { position: fixed; inset: 0; z-index: 300; }
@@ -983,6 +1010,10 @@
   .shoprow .sn { flex: 1; font-size: 16px; cursor: pointer; }
   .shoprow.done .sn { text-decoration: line-through; color: var(--muted); }
   .shoprow.done .check { background: var(--c); } .shoprow.done .check svg { opacity: 1; }
+  .shopsecs { display: grid; gap: 8px; margin: 0 0 10px; }
+  .secedit { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; }
+  .secedit .inp, .shopedit .inp { min-width: 0; background: var(--surface); }
+  .secfoot { display: flex; justify-content: space-between; gap: 8px; }
   .shopedit { background: var(--sunken); border-radius: 12px; padding: 10px; display: grid; gap: 8px; margin: -2px 0 4px; }
   /* Notas */
   .nbar { margin-bottom: 8px; }
@@ -1111,7 +1142,7 @@
   .sheet-head h3 { min-width: 0; }
   .simple-only { display: none !important; }
   body.simple .simple-only { display: flex !important; }
-  body.simple #tabs [data-view="notas"], body.simple #tabs [data-view="hechas"] { display: none; }
+  body.simple #tabs [data-view="hechas"] { display: none; }
   body.simple nav.tabbar .tabs { grid-template-columns: repeat(4, 1fr); }
   @media (min-width: 820px) { body.simple nav.tabbar .tabs { grid-template-columns: 1fr; } }
   .menu button small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 1px; }
@@ -1193,7 +1224,6 @@
     <button role="tab" data-view="semana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda<span class="badge" hidden></span></button>
     <button role="tab" data-view="habitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-7.5z"/></svg>Hábitos<span class="badge" hidden></span></button>
     <button role="tab" data-view="sinfecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg>Listas<span class="badge" hidden></span></button>
-    <button role="tab" data-view="notas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg>Notas<span class="badge" hidden></span></button>
     <button role="tab" data-view="hechas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Progreso<span class="badge" hidden></span></button>
   </div><div class="minical" id="miniCal"></div></nav>
 </div>
@@ -1222,6 +1252,7 @@
       <div class="daterow">
         <label class="pickbtn" id="dateBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="dateText">Hoy</span><input type="date" id="date" aria-label="Fecha"></label>
         <button type="button" class="chip" id="noDateBtn" aria-pressed="false">Sin fecha</button>
+        <button type="button" class="chip donetgl" id="doneTgl" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>Ya la hice</span></button>
       </div>
       <div class="chips"><button type="button" class="chip" id="tonightBtn" aria-pressed="false" hidden>🌙 Esta noche</button><button type="button" class="chip" id="cdBtn" aria-pressed="false" hidden>⏳ Cuenta atrás en Hoy</button><button type="button" class="chip" id="somedayBtn" aria-pressed="false" hidden>💭 Algún día</button></div>
     </div>
@@ -1365,7 +1396,6 @@
       <button type="button" id="openPrefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Personalizar<span class="go">›</span></button>
       <button type="button" id="openIO"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M3 13l4 4 4-4M17 20V7M13 11l4-4 4 4"/></svg>Traer y llevar tus cosas<span class="go">›</span></button>
       <button type="button" id="openTrash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Borrado recientemente<span class="go">›</span></button>
-      <button type="button" id="menuNotes" class="simple-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg>Notas<span class="go">›</span></button>
       <button type="button" id="menuProg" class="simple-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Progreso<span class="go">›</span></button>
       <button type="button" id="openHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>Ayuda<span class="go">›</span></button>
       <button type="button" class="danger" id="logoutBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>Cerrar sesión</button>
@@ -1407,7 +1437,7 @@
   <div class="inner">
     <div class="sheet-head"><h3>Qué se ve</h3><button type="button" class="btn ghost" data-back="#prefSheet">Atrás</button></div>
     <p class="hint">Apaga lo que no uses para que la app se vea más limpia. Se guarda en tu cuenta.</p>
-    <div class="secrow"><span><b>Modo sencillo</b><small>Abajo solo Hoy, Agenda, Hábitos y Listas; Notas y Progreso pasan a ⋯</small></span><button type="button" class="switch" role="switch" aria-checked="false" id="simpleSwitch" aria-label="Modo sencillo"></button></div>
+    <div class="secrow"><span><b>Modo sencillo</b><small>Abajo solo Hoy, Agenda, Hábitos y Listas; Progreso pasa a ⋯</small></span><button type="button" class="switch" role="switch" aria-checked="false" id="simpleSwitch" aria-label="Modo sencillo"></button></div>
     <h4>Secciones</h4>
     <div class="sublist" id="sectionList"></div>
     <div class="menu"><button type="button" id="secProg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Apartados de Progreso (orden y colores)<span class="go">›</span></button></div>
@@ -1606,8 +1636,7 @@
         <li><b>Agenda:</b> Día, 3 días (pellizca para ver más o menos), Mes, Año y Lista. Toca un hueco para apuntar a esa hora o mantén pulsada una tarea para moverla.</li>
         <li><b>Listas:</b> Sin fecha, Con bandera, la Compra, Libros, Películas, tus proyectos, listas inteligentes y etiquetas.</li>
         <li><b>Partes:</b> divide algo grande (un examen) en partes repartidas por días; las del mismo día salen juntas.</li>
-        <li><b>Hábitos:</b> para hacer (también contando: 8 vasos…), para dejar, sueño y rutinas con horario.</li>
-        <li><b>Notas:</b> con casillas, fotos, dibujos y el diario.</li>
+        <li><b>Hábitos:</b> para hacer (también contando: 8 vasos…), para dejar y rutinas con horario.</li>
         <li><b>Progreso:</b> metas del año, tiempo dedicado y tu progreso por meses y semanas. Cada cosa que haces da ⭐.</li>
         <li><b>En ⋯:</b> avisos, personalizar (y “Qué se ve”), traer y llevar tus cosas, la papelera y la cuenta.</li>
       </ul>
@@ -1628,7 +1657,7 @@
       <div><span>✍️</span><p><b>Apúntalo todo</b> con el botón +. Escribe como hablas: “mañana a las 8 correr #entreno”.</p></div>
       <div><span>☀️</span><p><b>Hoy</b> es tu día en una línea de horas. Toca el círculo para completar algo y la tarea para ver sus detalles.</p></div>
       <div><span>🔥</span><p><b>Hábitos</b> para cumplir, para dejar, tu sueño y tus rutinas, con rachas.</p></div>
-      <div><span>📋</span><p><b>Listas</b> (sin fecha, con bandera 🚩, la compra y tus proyectos) y <b>Notas</b> con casillas, fotos y dibujos. Mantén pulsada una tarea para ver más opciones.</p></div>
+      <div><span>📋</span><p><b>Listas</b> (sin fecha, con bandera 🚩, la compra y tus proyectos). Mantén pulsada una tarea para ver más opciones.</p></div>
       <div><span>⭐</span><p>Cada cosa que haces da <b>puntos</b> y en <b>Progreso</b> ves tus semanas y tus rachas.</p></div>
       <div><span>⚙️</span><p>¿Te motiva jugar? En <b>⋯ → Personalizar → Qué se ve</b> enciendes niveles, logros, premios y el jardín. Y apagas lo que no uses.</p></div>
     </div>

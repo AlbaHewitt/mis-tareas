@@ -49,7 +49,7 @@ jobs:
         with:
           node-version: 20
       - name: Comprimir el código (más rápido de descargar)
-        run: npx -y esbuild@0.24.0 app.js logic.js parse.js cal.js io.js config.js sw.js --minify --target=es2020 --outdir=_site --allow-overwrite
+        run: npx -y esbuild@0.24.0 app.js logic.js parse.js cal.js io.js iconos.js config.js sw.js --minify --target=es2020 --outdir=_site --allow-overwrite
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
