@@ -77,6 +77,7 @@ const P = {
   thought: '<path d="M7 15.5a4 4 0 0 1-1-7.9A5 5 0 0 1 15.5 6a4.5 4.5 0 1 1 1.5 9.5z"/><circle cx="6" cy="19.5" r="1.3"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M2.5 12h3M18.5 12h3M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
   bag: '<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
+  sliders: '<path d="M3 6h12.5M20.5 6H21M3 12h3.5M11.5 12H21M3 18h9.5M17.5 18H21"/><circle cx="18" cy="6" r="2.5"/><circle cx="9" cy="12" r="2.5"/><circle cx="15" cy="18" r="2.5"/>',
 };
 // Qué emoticono es cada icono
 const MAP = {

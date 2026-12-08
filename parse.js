@@ -83,6 +83,14 @@ export function parseQuick(text, cats = [], now = new Date()) {
   } else if (take(/\ba mediodia\b/)) out.time = '12:00';
   else if (take(/\besta noche\b/)) { out.time = '21:00'; out.date = isoDate(today); }
 
+  // Cuánto te llevará: "2 horas", "1 h y media", "media hora", "45 min" (no lo de entre paréntesis)
+  if ((m = take(/\b(?:durante |por )?(?:una |1 )?hora y media\b/))) out.minutes = 90;
+  else if ((m = take(/\b(?:durante |por )?media hora\b/))) out.minutes = 30;
+  else if ((m = take(/(?<![(\d])\b(?:durante |por )?(\d{1,2}) ?(?:h|hrs?|horas?)(?: y (media|(\d{1,2}) ?(?:min|minutos?)))?\b/))) out.minutes = +m[1] * 60 + (m[2] === 'media' ? 30 : +(m[3] || 0));
+  else if ((m = take(/(?<![(\d])\b(?:durante |por )?(\d{1,3}) ?(?:min|mins|minutos?)\b/))) out.minutes = +m[1];
+  else if ((m = take(/\b(?:durante |por )una hora\b/))) out.minutes = 60;
+  if (out.minutes === 0 || out.minutes > 24 * 60) delete out.minutes;
+
   // Fecha
   if (!out.date) {
     if (take(/\bpasado manana\b/)) out.date = isoDate(addDays(today, 2));

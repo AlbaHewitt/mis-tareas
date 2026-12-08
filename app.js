@@ -1,5 +1,5 @@
 import { firebaseConfig } from './config.js';
-import { startIcons, noEmoji } from './iconos.js';
+import { startIcons, noEmoji, icon } from './iconos.js';
 import { parseQuick, fold } from './parse.js';
 import { toICS, googleURL } from './cal.js';
 import { parseICS, parseCSV, rowsToTasks, linesToTitles, toCSV } from './io.js';
@@ -76,7 +76,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '45';
+document.documentElement.dataset.v = '46';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -705,6 +705,7 @@ function openSheet(id) {
 function closeSheets(instant) {
   if (noteDraft && $('#noteSheet').classList.contains('show')) saveNote(true);
   sheetToken++;
+  const wasShelf = !!document.querySelector('#booksSheet.show, #moviesSheet.show');
   document.querySelectorAll('.sheet.show').forEach(s => {
     s.classList.remove('show');
     instant ? (s.hidden = true) : setTimeout(() => { if (!s.classList.contains('show')) s.hidden = true; }, 260);
@@ -712,6 +713,7 @@ function closeSheets(instant) {
   const scrim = $('#scrim'); scrim.classList.remove('show');
   instant ? (scrim.hidden = true) : setTimeout(() => { if (!scrim.classList.contains('show')) scrim.hidden = true; }, 260);
   document.activeElement?.blur?.();
+  if (wasShelf) render();
 }
 $('#scrim').addEventListener('click', () => closeSheets());
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeSheets()));
@@ -872,6 +874,7 @@ function renderDetected() {
   const p = parseQuick($('#title').value, cats), bits = [];
   if (p.date) bits.push(friendlyDate(p.date));
   if (p.time) bits.push(p.time + (p.endTime ? '–' + p.endTime : ''));
+  if (p.minutes) bits.push('⏱ ' + fmtMin(p.minutes));
   if (p.cat) bits.push('#' + catOf(p.cat).name);
   if (p.prio) bits.push('🚩');
   (p.tags || []).forEach(t => bits.push('@' + t));
@@ -903,7 +906,8 @@ function showFullForm() {
   if (p.title) $('#title').value = p.title;
   if (p.date) { $('#date').value = p.date; formNoDate = false; }
   if (p.time) { $('#time').value = p.time; $('#endTime').value = p.endTime || hhmm(toMin(p.time) + 60); if (formNoDate) { formNoDate = false; $('#date').value = todayISO(); }
-    if (p.endTime) formKind = 'evento'; else if (!Number($('#minutes').value)) $('#minutes').value = 60; }
+    if (p.endTime) formKind = 'evento'; else if (!Number($('#minutes').value) && !p.minutes) $('#minutes').value = 60; }
+  if (p.minutes && !p.endTime) $('#minutes').value = p.minutes;
   if ((p.cat || formCat) === 'evento' && $('#time').value) formKind = 'evento';
   if (p.cat) { formCat = p.cat; formCatTouched = true; }
   if (p.prio) formFlag = true;
@@ -1162,6 +1166,7 @@ $('#taskSheet').addEventListener('submit', e => {
     if (p.time) { data.time = p.time; data.endTime = p.endTime || data.endTime || $('#endTime').value; if (!data.date) data.date = todayISO(); }
     if (p.cat) data.cat = p.cat;
     if (p.prio) data.flag = true;
+    if (p.minutes && data.kind === 'tarea' && !data.minutes) data.minutes = p.minutes;
     if (p.tags) data.tags = [...new Set([...data.tags, ...p.tags.map(normTag)])];
     if (p.repeat && !formParts.length) { data.repeat = p.repeat; data.days = p.days || []; data.every = p.every || 1; data.nth = p.nth || null; data.nthDay = p.nthDay ?? null; data.monthDay = null; }
   }
@@ -1613,7 +1618,9 @@ const CTXI = Object.fromEntries(Object.entries({
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4L11.5 6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.3-1.2"/>',
 }).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
-const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const PENCIL_OLD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+// Editar siempre con el mismo icono (los deslizadores), como en las tareas
+const PENCIL = SLIDERS;
 const editBtn = (act, label, id = '', open = false) => `<button class="iconbtn${open ? ' on' : ''}" data-act="${act}"${id ? ` data-id="${id}"` : ''} aria-label="${label}" aria-pressed="${open}">${PENCIL}</button>`;
 let sleepEdit = null;
 // Rutina de sueño en Progreso: solo estadísticas; con el lápiz cambias la noche de hoy
@@ -1933,7 +1940,8 @@ function weekPanelHTML(mon) {
   const ptsWeek = week.reduce((s, d) => s + pointsOn(d), 0);
   const doneWeek = tasks.filter(t => t.done && t.doneAt && (d => d >= mon && d <= sun)(isoDate(new Date(t.doneAt))));
   const maxP = Math.max(stats.goal, ...week.map(pointsOn));
-  const byCatCount = {}; doneWeek.forEach(t => { byCatCount[t.cat || ''] = (byCatCount[t.cat || ''] || 0) + 1; });
+  const byCatCount = {}; doneWeek.forEach(t => { const k = cats.some(c => c.id === t.cat) ? t.cat : ''; byCatCount[k] = (byCatCount[k] || 0) + 1; });
+  const catKeys = Object.keys(byCatCount), showCats = catKeys.length > 1 || (catKeys.length === 1 && catKeys[0]);
   const maxC = Math.max(1, ...Object.values(byCatCount));
   const f = d => parseISO(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   const focus = week.reduce((s, d) => s + (Number(stats.focus?.[d]) || 0), 0);
@@ -1941,7 +1949,7 @@ function weekPanelHTML(mon) {
     <div class="kpis"><div class="kpi"><b>${cur ? pointsOn(today) : Math.round(ptsWeek / 7)}</b><span>${cur ? 'puntos hoy' : 'media al día'}</span></div><div class="kpi"><b>${ptsWeek}</b><span>puntos semana</span></div><div class="kpi"><b>${doneWeek.length}</b><span>tareas hechas</span></div></div>
     <div class="weekbars">${week.map((d, i) => { const p = pointsOn(d); return `<div class="wb ${d === today ? 'today' : ''}"><span class="v">${p || ''}</span><div class="col"><i style="height:${p / maxP * 100}%"></i><b style="bottom:${stats.goal / maxP * 100}%"></b></div><span>${DAY_LETTER[DAY_ORDER[i]]}</span></div>`; }).join('')}</div>
     ${focus ? `<p class="hint">⏱ ${fmtDur(focus)} de concentración</p>` : ''}
-    ${Object.keys(byCatCount).length ? `<div class="catbars">${Object.entries(byCatCount).sort((a, b) => b[1] - a[1]).map(([id, n]) => { const c = catOf(id); return `<div class="catbar" style="--c:${colorVar(c.color)}"><span>${esc(c.name)}</span><div class="bar"><i style="width:${n / maxC * 100}%"></i></div><span>${n}</span></div>`; }).join('')}</div>` : ''}
+    ${showCats ? `<div class="catbars">${Object.entries(byCatCount).sort((a, b) => b[1] - a[1]).map(([id, n]) => { const c = catOf(id); return `<div class="catbar" style="--c:${colorVar(c.color)}"><span>${esc(id ? c.name : 'Otras')}</span><div class="bar"><i style="width:${n / maxC * 100}%"></i></div><span>${n}</span></div>`; }).join('')}</div>` : ''}
   </div>`;
 }
 // --- Tu progreso: el año entero en cuadraditos (un día cada uno); al tocar un mes, debajo sus semanas ---
@@ -2504,24 +2512,24 @@ function renderShelf(kind) {
   const tabs = Object.entries(C.st).map(([st, label]) => `<button type="button" class="seg ${S.tab === st ? 'on' : ''}" data-bact="tab" data-v="${st}">${label}<span>${items.filter(b => b.status === st).length}</span></button>`).join('');
   $(C.body).innerHTML = `${S.adding ? `<form class="box-card" data-shelfadd autocomplete="off">
       <input class="inp" type="text" data-add="title" placeholder="${C.add}" aria-label="Título" maxlength="200">
-      <div class="grid2"><input class="inp" type="text" data-add="author" placeholder="${C.whoPh} (opcional)" aria-label="${C.who}" list="${kind}Who"><input class="inp" type="number" inputmode="numeric" data-add="${C.num}" placeholder="${C.numPh} (opcional)" aria-label="${C.numLabel}"></div>
+      <div class="grid2"><input class="inp" type="text" data-add="author" placeholder="${C.whoPh} (opcional)" aria-label="${C.who}" list="${kind}Who"><input class="inp" type="number" inputmode="numeric" data-add="${C.num}" placeholder="${C.numPh}" aria-label="${C.numLabel}"></div>
       <input class="inp" type="text" data-add="genre" placeholder="Categoría (opcional)" aria-label="Categoría" list="${kind}Genres">
       <div class="chips">${C.addSt.map(([v, l]) => `<button type="button" class="chip ${S.addSt === v ? 'on' : ''}" data-bact="addst" data-v="${v}">${l}</button>`).join('')}</div>
       <p class="hint">Lo que dejes vacío (${C.who.toLowerCase()}, año y categoría) lo busco yo.</p>
       <div class="grid2"><button class="btn" type="button" data-bact="canceladd">Cancelar</button><button class="btn primary" type="submit">Añadir</button></div></form>` : ''}
     <datalist id="${kind}Who">${authors.map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="${kind}Genres">${genres.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <div class="segs">${tabs}</div>
-    ${items.length && S.tab !== 'reading' ? `<div class="segs mini shelfview"><button type="button" class="seg ${shelfView(kind) === 'list' ? 'on' : ''}" data-bact="view" data-v="list">☰ Lista</button><button type="button" class="seg ${shelfView(kind) === 'covers' ? 'on' : ''}" data-bact="view" data-v="covers">▦ Portadas</button></div>` : ''}
-    ${items.length ? `<div class="bfilter">
+    ${items.length > 1 && S.tab !== 'reading' ? `<div class="segs mini shelfview"><button type="button" class="seg ${shelfView(kind) === 'list' ? 'on' : ''}" data-bact="view" data-v="list">☰ Lista</button><button type="button" class="seg ${shelfView(kind) === 'covers' ? 'on' : ''}" data-bact="view" data-v="covers">▦ Portadas</button></div>` : ''}
+    ${items.length ? `<div class="bfilter">${items.length >= 6 || F.q || active ? `
       <input class="inp" type="search" data-search value="${esc(F.q)}" placeholder="🔍 Buscar por título, ${C.who.toLowerCase()} o categoría" aria-label="Buscar">
       <details class="box-card"${active ? ' open' : ''}><summary>Filtros y orden${active ? ` · ${active}` : ''}</summary>
         <div class="grid2">${sel('author', C.who, [['', 'Todos'], ...authors.map(x => [x, x])])}${sel('genre', 'Categoría', [['', 'Todas'], ...genres.map(x => [x, x])])}</div>
         <div class="grid2">${sel('num', C.numLabel, Object.entries(C.numF))}${sel('sort', 'Ordenar por', [['title', 'Título (A–Z)'], ['author', C.who], ['num', C.numLabel], ['recent', 'Añadidos hace poco']])}</div>
         ${active ? '<button type="button" class="btn ghost small" data-bact="clearf">Quitar filtros</button>' : ''}
-      </details>
+      </details>` : ''}
       ${missing ? `<button type="button" class="btn ghost small" data-bact="fillall" ${lookupRun[kind] ? 'disabled' : ''}>${lookupRun[kind] ? `✨ Buscando… ${lookupRun[kind]}` : `✨ Completar los datos que faltan (${missing})`}</button>` : ''}</div>` : ''}
     <div class="shelflists"></div>
-    <button type="button" class="shelffab" data-bact="fab" aria-label="${C.add}">+</button>`;
+    ${S.adding ? '' : `<button type="button" class="shelffab" data-bact="fab" aria-label="${C.add}">+</button>`}`;
   renderShelfLists(kind);
   if (S.adding) $(C.body).querySelector('[data-add=title]')?.focus();
 }
@@ -3063,7 +3071,7 @@ function renderDetails() {
   $('#detailTitle').textContent = root.title;
   const when = t.date ? `${longDate(t.date)}${t.time ? ` · ${t.time}${t.endTime ? '–' + t.endTime : ''}` : ''}` : 'Sin fecha';
   const facts = [
-    `<span class="catn"><span class="dot" style="background:${colorVar(c.color)}"></span>${esc(c.name)}</span>`,
+    cats.some(x => x.id === root.cat) ? `<span class="catn"><span class="dot" style="background:${colorVar(c.color)}"></span>${esc(c.name)}</span>` : '',
     parts.length ? '' : `<span>📅 ${esc(when)}</span>`,
     root.flag ? '<span class="flag">🚩 Con bandera</span>' : '',
     t.status === 'doing' && !t.done ? '<span class="doing">▶ Haciendo</span>' : '',
@@ -3090,7 +3098,8 @@ $('#detailBody').addEventListener('change', e => { const id = e.target.dataset.d
 $('#detailBody').addEventListener('click', e => {
   const el = e.target.closest('[data-dact]'); if (!el) return;
   const { dact, id } = el.dataset;
-  if (dact === 'toggle') { toggle(id); renderDetails(); }
+  // El botón grande de Hecha cierra la ficha; las casillas de las partes la dejan abierta
+  if (dact === 'toggle') { const big = !!el.closest('.donerow'), was = tasks.find(x => x.id === id)?.done; toggle(id); if (big && !was) closeSheets(); else renderDetails(); }
   else if (dact === 'rstep') { toggleStep(id, el.dataset.step); renderDetails(); }
   else if (dact === 'edit') openForm(id);
   else if (dact === 'hedit') openHabit(id);
@@ -3209,7 +3218,7 @@ function hoyHTML() {
     html += `<button class="hableft" data-act="gohabits"><span>🔥</span><span><b>${habLeft.length} ${habLeft.length === 1 ? 'hábito' : 'hábitos'} por hacer hoy</b><small>${esc(names)}</small></span><span class="go">›</span></button>`; }
   const any = items.length + extras.length, xPendN = extras.filter(i => !i.done).length;
   // Organizar solo sirve si hay algo sin hora por colocar; Editar, si hay algo en el día
-  const acts = any ? `<span class="hoyacts">${xPendN ? '<button class="btn small" data-act="organize">✨ Organizar</button>' : ''}<button class="btn small" data-act="hoyedit">✏️ Editar</button></span>` : '';
+  const acts = any ? `<span class="hoyacts">${xPendN ? '<button class="btn small" data-act="organize">✨ Organizar</button>' : ''}<button class="btn small" data-act="hoyedit">${icon('sliders')} Editar</button></span>` : '';
   html += `<div class="hoygrid"><div class="hoymain">${any || late.length ? `<div class="hoyhead"><span>${pending ? `${pending} por hacer` : any ? '¡Todo hecho! 🎉' : ''}</span>${acts}</div>` : ''}%%PLEGADOS%%`;
   if (items.length) html += timelineHTML(items, now, false);
   else if (!any) html += `<div class="empty"><strong>Nada para hoy</strong><span>Pulsa + y escríbelo como lo dirías: “mañana a las 8 correr” o “llamar al médico el lunes”.</span></div>`;
@@ -3666,8 +3675,8 @@ function projCardHTML(p) {
 }
 function listasHubHTML(byCat) {
   const n = k => tasks.filter(t => !t.done && byCat(t) && listHit(k, t)).length;
-  const card = (k, icon, name, cnt, cls = '') => `<button class="lcard ${cls}" data-act="lsel" data-k="${k}"><span class="li">${icon}</span><b>${cnt}</b><span>${name}</span></button>`;
-  let h = `<div class="lcards">${card('sinfecha', '📥', 'Sin fecha', n('sinfecha'))}${card('flag', '🚩', 'Con bandera', n('flag'), 'red')}${card('compra', '🛒', 'Compra', shop.filter(s => !s.done).length)}<button class="lcard" data-act="shelf" data-k="books"><span class="li">📚</span><b>${shelf.books.items.filter(b => b.status !== 'read').length}</b><span>Libros</span></button><button class="lcard" data-act="shelf" data-k="movies"><span class="li">🎬</span><b>${shelf.movies.items.filter(b => b.status !== 'read').length}</b><span>Películas</span></button></div>`;
+  const card = (k, icon, name, cnt, cls = '') => `<button class="lcard ${cls}" data-act="lsel" data-k="${k}"><span class="li">${icon}</span><b>${cnt || ''}</b><span>${name}</span></button>`;
+  let h = `<div class="lcards">${card('sinfecha', '📥', 'Sin fecha', n('sinfecha'))}${card('flag', '🚩', 'Con bandera', n('flag'), 'red')}${card('compra', '🛒', 'Compra', shop.filter(s => !s.done).length)}<button class="lcard" data-act="shelf" data-k="books"><span class="li">📚</span><b>${shelf.books.items.filter(b => b.status !== 'read').length || ''}</b><span>Libros</span></button><button class="lcard" data-act="shelf" data-k="movies"><span class="li">🎬</span><b>${shelf.movies.items.filter(b => b.status !== 'read').length || ''}</b><span>Películas</span></button></div>`;
   const ps = projects.filter(p => !p.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.order - b.order), doneP = projects.filter(p => p.done);
   h += `<h2 class="group"><span>Proyectos</span><button class="btn ghost small" data-act="pnew">+ Nuevo</button></h2>`;
   h += ps.length ? `<div class="plist">${ps.map(projCardHTML).join('')}</div>` : '<p class="hint" style="margin:0 2px 8px">Un proyecto junta las tareas de algo grande: un trabajo, una mudanza, un viaje…</p>';
@@ -4500,14 +4509,15 @@ function timeHTML() {
     if (!m && t.done && inR(dd)) m = durationMin(t) || Number(t.minutes) || 0;
     if (!m) return;
     const root = t.parentId ? tasks.find(p => p.id === t.parentId) || t : t;
-    byCat[root.cat || ''] = (byCat[root.cat || ''] || 0) + m;
+    const ck = cats.some(c => c.id === root.cat) ? root.cat : '';
+    byCat[ck] = (byCat[ck] || 0) + m;
     if (root.project) byProj[root.project] = (byProj[root.project] || 0) + m;
   });
   if (!Object.keys(byCat).length && timeRange === 'semana' && !tasks.some(t => (t.done && (t.ptsDay || '') >= today.slice(0, 8) + '01' && (durationMin(t) || t.minutes)) || Object.keys(t.focusLog || {}).some(d => d >= today.slice(0, 8) + '01'))) return '';
   const cl = Object.entries(byCat).sort((a, b) => b[1] - a[1]), pl = Object.entries(byProj).sort((a, b) => b[1] - a[1]), tot = cl.reduce((s, x) => s + x[1], 0), max = Math.max(1, ...cl.map(x => x[1]), ...pl.map(x => x[1]));
   const row = (name, m, col) => `<div class="focusrow"><span>${esc(name)}</span><span>${fmtDur(m)}</span><div class="bar"><i style="width:${m / max * 100}%;background:${col}"></i></div></div>`;
   return `<section class="summary"><div class="rato-head"><h2>Tiempo dedicado</h2><div class="segs mini"><button type="button" class="seg ${timeRange === 'semana' ? 'on' : ''}" data-act="trange" data-v="semana">Semana</button><button type="button" class="seg ${timeRange === 'mes' ? 'on' : ''}" data-act="trange" data-v="mes">Mes</button></div></div>
-    ${tot ? `<p class="hint">${fmtDur(tot)} en total ${timeRange === 'semana' ? 'esta semana' : 'este mes'}. Cuenta las horas de lo que has hecho y el temporizador.</p><div class="focusrows">${cl.map(([c, m]) => row(catOf(c).name, m, colorVar(catOf(c).color))).join('')}</div>
+    ${tot ? `<p class="hint">${fmtDur(tot)} en total ${timeRange === 'semana' ? 'esta semana' : 'este mes'}. Cuenta las horas de lo que has hecho y el temporizador.</p>${cl.length > 1 || cl[0][0] ? `<div class="focusrows">${cl.map(([c, m]) => row(c ? catOf(c).name : 'Otras', m, colorVar(catOf(c).color))).join('')}</div>` : ''}
       ${pl.length ? `<span class="label" style="display:block;margin-top:10px">Por proyecto</span><div class="focusrows">${pl.map(([p, m]) => { const pr = projects.find(x => x.id === p); return pr ? row('📁 ' + pr.name, m, colorVar(pr.color)) : ''; }).join('')}</div>` : ''}`
       : `<p class="hint">Aún no hay tiempo apuntado ${timeRange === 'semana' ? 'esta semana' : 'este mes'}. Se cuenta con las horas de inicio y fin de lo que completas y con el temporizador.</p>`}</section>`;
 }
@@ -4953,7 +4963,7 @@ function taskHTML(x) {
   const pct = o => o.total ? Math.round(o.done / o.total * 100) : 0;
   const proj = x.project && view !== 'sinfecha' ? projects.find(p => p.id === x.project) : null, age = ageOn(x, x.date);
   const meta = [
-    `<span class="catn" title="${esc(cat.name)}"><span class="dot" style="background:${c}"></span></span>`,
+    cats.some(k => k.id === x.cat) ? `<span class="catn" title="${esc(cat.name)}"><span class="dot" style="background:${c}"></span></span>` : '',
     x.flag ? '<span class="flag" title="Con bandera">🚩</span>' : '',
     x.status === 'doing' && !x.done ? '<span class="doing">▶ Haciendo</span>' : '',
     age ? `<span>🎂 ${age}</span>` : '',
@@ -4964,7 +4974,7 @@ function taskHTML(x) {
     pr.total ? `<span class="prog"><span class="pbar"><i style="width:${pct(pr)}%"></i></span>${pr.done}/${pr.total} · ${pct(pr)}%</span>` : '',
     pr.total && !x.done ? planHTML(x, pr) : '',
     parent ? `<span class="prog"><span class="pbar"><i style="width:${pct(ppr)}%"></i></span>${ppr.done}/${ppr.total} · ${pct(ppr)}%</span>` : '',
-    !x.date && x.minutes && !x.done ? `<span>${x.minutes} min</span>` : '',
+    !x.time && x.minutes && !x.done ? `<span>⏱ ${fmtMin(x.minutes)}</span>` : '',
     x.focus ? `<span>⏱ ${fmtDur(x.focus)}</span>` : '',
     x.done && x.pts ? `<span>+${x.pts} ⭐</span>` : '',
     ...(x.tags || []).map(t => `<span class="tagchip" data-act="tag" data-t="${esc(t)}">@${esc(t)}</span>`),

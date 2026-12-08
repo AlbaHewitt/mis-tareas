@@ -57,3 +57,14 @@ test('ayer y anteayer', () => {
   assert.equal(parseQuick('ayer enviar factura', [], now).title, 'Enviar factura');
   assert.equal(parseQuick('anteayer llamar', [], now).date, '2026-11-16');
 });
+
+test('cuánto te llevará: horas, minutos y media hora (y no lo de entre paréntesis)', () => {
+  const now = new Date(2026, 11, 8, 9, 0);
+  assert.deepEqual(parseQuick('hoy a las 17 estudiar cálculo 2 horas', [], now), { time: '17:00', minutes: 120, date: '2026-12-08', title: 'Estudiar cálculo' });
+  assert.equal(parseQuick('leer 30 min', [], now).minutes, 30);
+  assert.equal(parseQuick('repasar inglés hora y media', [], now).minutes, 90);
+  assert.equal(parseQuick('correr media hora', [], now).minutes, 30);
+  assert.equal(parseQuick('estudiar 1h y 15 min', [], now).minutes, 75);
+  assert.deepEqual(parseQuick('Algorítmica (2 h): Tema 4', [], now), { title: 'Algorítmica (2 h): Tema 4' });
+  assert.equal(parseQuick('a las 5 horas cena', [], now).minutes, undefined);
+});
