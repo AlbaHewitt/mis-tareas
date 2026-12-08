@@ -955,8 +955,9 @@
   .banner.bday { grid-template-columns: 1fr; background: color-mix(in srgb, var(--k-amarillo) 25%, var(--surface)); }
   .minical { display: none; }
   .liftghost { position: fixed; z-index: 40; pointer-events: none; background: var(--surface); border: 2px solid var(--accent); border-radius: 12px; padding: 10px 12px; font-weight: 700; box-shadow: 0 10px 26px rgba(0,0,0,.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  li.task.held, .kcard.held { opacity: .5; }
-  li.task, .kcard { -webkit-touch-callout: none; }
+  li.task.held, .xrow.held { opacity: .5; }
+  li.task, .xrow { -webkit-touch-callout: none; }
+  li.task.drop > .row, li.tgroup.drop > .row, .xrow.drop { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft); border-radius: 14px; }
   .mcell.drop { outline: 2px solid var(--accent); background: var(--accent-soft); }
   /* Menú de una tarea */
   #ctxBody .mi { width: 22px; height: 22px; display: grid; place-items: center; flex: none; color: var(--muted); }
@@ -998,14 +999,8 @@
   .phead { background: var(--surface); border: 1px solid var(--border); border-top: 5px solid var(--c); border-radius: 16px; padding: 12px 14px; display: grid; gap: 6px; margin-bottom: 10px; }
   .phead .pht { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .phead .pht b { font-size: 19px; }
   .phead small { color: var(--muted); }
-  /* Tablero */
-  .board { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin: 0 -2px; }
-  .kcol { flex: 0 0 84%; scroll-snap-align: start; background: var(--sunken); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 160px; }
-  .kcol h3 { margin: 0 2px; font-size: 15px; display: flex; justify-content: space-between; } .kcol h3 span { color: var(--muted); }
-  .kcol.drop { outline: 2px solid var(--accent); background: var(--accent-soft); }
-  .kcard { background: var(--surface); border-radius: 12px; border-left: 4px solid var(--c); padding: 10px 12px; display: grid; gap: 2px; cursor: pointer; -webkit-user-select: none; user-select: none; }
-  .kcard small { color: var(--muted); font-size: 12px; }
-  .kcard.done b { text-decoration: line-through; opacity: .6; }
+  .htime { display: flex; align-items: end; gap: 8px; } .htime .pickbtn { flex: 1; }
+  .repdel { display: grid; gap: 8px; margin-top: 6px; }
   /* Compra */
   .shoplist { display: grid; gap: 4px; margin-bottom: 4px; }
   .shoprow { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 12px; padding: 9px 12px; }
@@ -1104,8 +1099,6 @@
     .lcards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .plist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ngrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
-    .kcol { flex: none; }
     body[data-view="sinfecha"] .inner, body[data-view="notas"] .inner { max-width: 1000px; }
     .sheet.tall { width: 680px; }
   }
@@ -1206,7 +1199,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           </button>
           <button class="iconbtn" id="menuBtn" aria-label="Ajustes">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
           </button>
         </div>
       </header>
@@ -1217,7 +1210,7 @@
       <div class="filters" id="filters"></div>
       <div id="list"></div>
       <p class="stats" id="stats" hidden></p>
-      <p class="tip" id="tip" hidden>Desliza una tarea a la derecha para completarla y a la izquierda para borrarla.</p>
+      <p class="tip" id="tip" hidden>Desliza una tarea a la derecha para completarla y a la izquierda para borrarla. Mantenla pulsada y suéltala encima de otra para meterla dentro.</p>
       <button class="btn showdone" id="showDoneBtn" type="button" hidden>Ver las hechas</button>
       <button class="btn ghost clear" id="clearDone" type="button" hidden>Borrar las hechas</button>
     </div>
@@ -1401,7 +1394,7 @@
     <div class="menu">
       <button type="button" id="openAccount" data-cloud><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Cuenta<span class="go">›</span></button>
       <button type="button" id="openPush"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Avisos<span class="go">›</span></button>
-      <button type="button" id="openPrefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Personalizar<span class="go">›</span></button>
+      <button type="button" id="openPrefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Personalizar<span class="go">›</span></button>
       <button type="button" id="openIO"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M3 13l4 4 4-4M17 20V7M13 11l4-4 4 4"/></svg>Traer y llevar tus cosas<span class="go">›</span></button>
       <button type="button" id="openTrash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Borrado recientemente<span class="go">›</span></button>
       <button type="button" id="menuProg" class="simple-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Progreso<span class="go">›</span></button>
@@ -1560,6 +1553,9 @@
       <div class="chips" id="hFreq"><button type="button" class="chip" data-v="daily">Todos los días</button><button type="button" class="chip" data-v="weekly">Por semana</button><button type="button" class="chip" data-v="monthly">Por mes</button><button type="button" class="chip" data-v="yearly">Por año</button></div></div>
     <label class="field" id="hTargetField"><span class="label" id="hTargetLabel">Veces por semana</span>
       <input class="inp" type="number" id="hTarget" inputmode="numeric" min="1" max="7" value="3"></label>
+    <div class="field" id="hWDaysField" hidden><span class="label">Qué días (opcional)</span><div class="days" id="hWDays"></div></div>
+    <div class="htime" id="hTimeField"><label class="pickbtn tbtn"><span class="label">A qué hora (opcional)</span><span id="hTimeText">Sin hora</span><input type="time" id="hTime" aria-label="Hora del hábito"></label><button type="button" class="btn ghost small" id="hTimeClear" hidden>Quitar la hora</button></div>
+    <p class="hint" id="hTimeHint">Con hora, sale en Hoy y en la Agenda en su hueco, y lo marcas desde ahí.</p>
     <div class="grid2" id="hQtyField"><label class="field"><span class="label">Cuántos al día</span><input class="inp" type="number" id="hQty" inputmode="numeric" min="2" max="1000000" placeholder="Opcional (p. ej. 8)"></label>
       <label class="field"><span class="label">De qué</span><input class="inp" type="text" id="hUnit" maxlength="20" placeholder="p. ej. vasos" autocomplete="off"></label></div>
     <details class="moreopts"><summary>Más opciones <span>(puntos)</span></summary><div class="moreinner">
@@ -1592,6 +1588,14 @@
 </div>
 
 <!-- Hoja: plantillas -->
+<div class="sheet" id="repDelSheet" hidden>
+  <div class="grab"></div>
+  <div class="inner">
+    <div class="sheet-head"><h3>Esta tarea se repite</h3><button type="button" class="btn ghost" data-close>Cancelar</button></div>
+    <p class="hint" id="repDelTxt"></p>
+    <div class="repdel"><button type="button" class="btn" id="repDelOne">Borrar solo esta</button><button type="button" class="btn danger" id="repDelAll">Borrar todas las repeticiones</button></div>
+  </div>
+</div>
 <div class="sheet" id="tplSheet" hidden>
   <div class="grab"></div>
   <div class="inner">
@@ -1667,7 +1671,7 @@
       <div><span>🔥</span><p><b>Hábitos</b> para cumplir, para dejar, tu sueño y tus rutinas, con rachas.</p></div>
       <div><span>📋</span><p><b>Listas</b> (sin fecha, con bandera 🚩, la compra y tus proyectos). Mantén pulsada una tarea para ver más opciones.</p></div>
       <div><span>⭐</span><p>Cada cosa que haces da <b>puntos</b> y en <b>Progreso</b> ves tus semanas y tus rachas.</p></div>
-      <div><span>⚙️</span><p>¿Te motiva jugar? En <b>⋯ → Personalizar → Qué se ve</b> enciendes niveles, logros, premios y el jardín. Y apagas lo que no uses.</p></div>
+      <div><span>⚙️</span><p>¿Te motiva jugar? En <b>Ajustes (la rueda de arriba) → Personalizar → Qué se ve</b> enciendes niveles, logros, premios y el jardín. Y apagas lo que no uses.</p></div>
     </div>
     <button class="btn primary block" type="button" id="welcomeDone">Empezar</button>
   </div>
@@ -1963,7 +1967,7 @@
     <button class="btn block" type="button" id="signupBtn">Crear cuenta</button>
     <button class="btn ghost block" type="button" id="resetBtn">He olvidado la contraseña</button>
     <button class="btn block gbtn" type="button" id="googleLogin"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.4 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A11.5 11.5 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.6c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 7.3l3.8 3C6.5 6.6 9 4.6 12 4.6z"/></svg>Entrar con Google</button>
-    <p class="hint">“Entrar con Google” solo funciona si antes la vinculaste en ⋯ → Cuenta.</p>
+    <p class="hint">“Entrar con Google” solo funciona si antes la vinculaste en Ajustes (la rueda de arriba) → Cuenta.</p>
   </form>
 </div>
 

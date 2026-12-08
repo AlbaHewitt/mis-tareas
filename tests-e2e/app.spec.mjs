@@ -313,3 +313,82 @@ test('apuntar algo que hiciste otro día: cuenta en ese día y a esa hora', asyn
   const pts = await page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-puntos')).days);
   expect(pts[day]).toBe(t.pts);
 });
+
+// Mantener pulsada una fila y llevarla encima de otra (como con el dedo)
+async function dragOnto(page, from, to) {
+  const a = await page.locator(from).boundingBox(), b = await page.locator(to).boundingBox();
+  await page.mouse.move(a.x + 20, a.y + a.height / 2); await page.mouse.down();
+  await page.waitForTimeout(650);
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(a.x + 20, a.y + a.height / 2 + (b.y - a.y) * i / 8); await page.waitForTimeout(25); }
+  await page.mouse.up();
+}
+test('arrastrar una tarea encima de otra la mete dentro, y se despliega; sin Tablero y con la rueda de ajustes', async ({ page }) => {
+  await page.evaluate(() => { const n = Date.now(); localStorage.setItem('mis-tareas-v1', JSON.stringify([
+    { id: 'a', title: 'Comprar billetes', date: '', created: n }, { id: 'b', title: 'Preparar viaje', date: '', created: n + 1 }])); });
+  await page.reload();
+  await expect(page.locator('#menuBtn svg circle')).toHaveCount(1); // la rueda, no los tres puntos
+  await tab(page, 'sinfecha').click();
+  await page.locator('[data-act="lsel"][data-k="sinfecha"]').click();
+  await expect(page.locator('#list')).not.toContainText('Tablero');
+  await dragOnto(page, 'li.task[data-id="a"] .t', 'li.task[data-id="b"] .t');
+  await expect.poll(async () => (await saved(page)).find(t => t.id === 'a').parentId).toBe('b');
+  await expect(page.locator('li.tgroup[data-gid="b"]')).toBeVisible();
+  await expect(page.locator('li.tgroup .gparts')).toContainText('Comprar billetes');
+  await page.locator('#toastUndo').click();
+  await expect.poll(async () => (await saved(page)).find(t => t.id === 'a').parentId || '').toBe('');
+});
+
+test('borrar una tarea que se repite: solo esta (pasa a la siguiente) o todas', async ({ page }) => {
+  const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  await page.evaluate(d => localStorage.setItem('mis-tareas-v1', JSON.stringify([{ id: 'r', title: 'Regar plantas', date: d, repeat: 'diario', created: Date.now() }])), today);
+  await page.reload();
+  await page.locator('.xrow [data-act="tmenu"]').first().click();
+  await page.locator('#ctxBody [data-ctx="del"]').click();
+  await expect(page.locator('#repDelSheet')).toHaveClass(/show/);
+  await page.locator('#repDelOne').click();
+  await expect.poll(async () => (await saved(page))[0]?.date).not.toBe(today);
+  expect((await saved(page)).length).toBe(1);
+  // Todas: se borra la serie entera
+  await page.evaluate(d => localStorage.setItem('mis-tareas-v1', JSON.stringify([{ id: 'r', title: 'Regar plantas', date: d, repeat: 'diario', created: Date.now() }])), today);
+  await page.reload();
+  await page.locator('.xrow [data-act="tmenu"]').first().click();
+  await page.locator('#ctxBody [data-ctx="del"]').click();
+  await page.locator('#repDelAll').click();
+  await expect.poll(async () => (await saved(page)).length).toBe(0);
+});
+
+test('un hábito diario con hora sale en Hoy en su hueco y se marca desde ahí', async ({ page }) => {
+  await tab(page, 'habitos').click();
+  await page.locator('#fab').click();
+  await page.locator('#hName').fill('Meditar');
+  await page.locator('#hTime').fill('08:30');
+  await page.locator('#hSave').click();
+  await expect(page.locator('.hab')).toContainText('08:30');
+  await tab(page, 'hoy').click();
+  const blk = page.locator('.tl2i', { hasText: 'Meditar' });
+  await expect(blk).toHaveCount(1);
+  await blk.locator('[data-act="hok"]').click();
+  const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  await expect.poll(async () => page.evaluate(d => JSON.parse(localStorage.getItem('mis-tareas-habitos'))[0].log[d], today)).toBe(1);
+});
+
+test('un hábito semanal en días concretos y a una hora sale solo esos días', async ({ page }) => {
+  const dow = await page.evaluate(() => new Date().getDay()), other = (dow + 1) % 7;
+  await tab(page, 'habitos').click();
+  await page.locator('#fab').click();
+  await page.locator('#hName').fill('Gimnasio');
+  await page.locator('#hFreq [data-v="weekly"]').click();
+  await page.locator(`#hWDays [data-wday="${other}"]`).click();
+  await expect(page.locator('#hTargetField')).toBeHidden(); // las veces por semana son los días elegidos
+  await page.locator('#hTime').fill('19:00');
+  await page.locator('#hSave').click();
+  const h = await page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-habitos'))[0]);
+  expect([h.freq, h.days, h.target, h.time]).toEqual(['weekly', [other], 1, '19:00']);
+  await expect(page.locator('.hab')).toContainText('19:00');
+  await tab(page, 'hoy').click();
+  await expect(page.locator('.tl2i', { hasText: 'Gimnasio' })).toHaveCount(0); // hoy no le toca
+  // Si le toca hoy, sale en su hueco
+  await page.evaluate(d => { const l = JSON.parse(localStorage.getItem('mis-tareas-habitos')); l[0].days = [d]; localStorage.setItem('mis-tareas-habitos', JSON.stringify(l)); }, dow);
+  await page.reload();
+  await expect(page.locator('.tl2i', { hasText: 'Gimnasio' })).toHaveCount(1);
+});

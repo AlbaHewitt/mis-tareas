@@ -1,7 +1,10 @@
 // Guarda la app para que abra al instante y sin conexión.
 // Sube VERSION cada vez que publiques cambios.
-const VERSION = 'v46';
+const VERSION = 'v48';
 const CACHE = 'mis-tareas-' + VERSION;
+const COVERS = 'mis-portadas';
+// Como mucho 400 portadas guardadas: si hay más, se quitan las más antiguas
+const trimCovers = async c => { const k = await c.keys(); for (const r of k.slice(0, Math.max(0, k.length - 400))) await c.delete(r); };
 const SHELL = ['./', 'index.html', 'app.js', 'logic.js', 'parse.js', 'cal.js', 'io.js', 'iconos.js', 'config.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 // Al instalar una versión nueva se guardan TODOS sus archivos juntos (pidiéndolos frescos),
@@ -18,6 +21,17 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   const ours = url.origin === location.origin;
   const lib = url.host === 'www.gstatic.com' || url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com';
+  // Portadas de libros y películas: se guardan en el teléfono la primera vez y ya no se vuelven a descargar
+  // (en su propio almacén, que no se borra al cambiar de versión)
+  if (url.host === 'covers.openlibrary.org' || url.host === 'upload.wikimedia.org') {
+    e.respondWith(caches.open(COVERS).then(async c => {
+      const hit = await c.match(req.url); if (hit) return hit;
+      const res = await fetch(req.url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' }).catch(() => fetch(req.url, { mode: 'no-cors', referrerPolicy: 'no-referrer' }));
+      if (res.ok || res.type === 'opaque') c.put(req.url, res.clone()).then(() => trimCovers(c)).catch(() => {});
+      return res;
+    }));
+    return;
+  }
   if (!ours && !lib) return; // Firebase (datos y acceso) va directo a la red
   // Primero lo guardado (abre al instante); si no está, la red. Las versiones nuevas llegan instalando este archivo de nuevo.
   e.respondWith(
