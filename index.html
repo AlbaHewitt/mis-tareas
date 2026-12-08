@@ -488,9 +488,6 @@
   .planrow.on .box { background: var(--c); } .planrow.on .box svg { opacity: 1; }
   .planrow b { display: block; overflow-wrap: anywhere; } .planrow small { color: var(--muted); font-size: 12px; }
   .planrow .est { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .tplant { font-size: 64px; line-height: 1; transition: transform .4s; }
-  .timer.paused .tplant { filter: grayscale(.6); }
-  .garden { display: flex; flex-wrap: wrap; gap: 4px; font-size: 26px; line-height: 1.1; }
   .mood .moodrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .moodrow button { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; min-height: 48px; font-size: 24px; }
   .moodrow.energy button { font-size: 12px; color: var(--k-verde); letter-spacing: -1px; }
@@ -537,6 +534,7 @@
   .xlist { display: grid; gap: 6px; }
   .xrow { border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 10px 12px; display: flex; gap: 8px; align-items: center; text-align: left; font-size: 15px; }
   .xrow.done { opacity: .38; } .xrow.done b { text-decoration: line-through; }
+  .xrow.done.more, .tl2i.done.more { opacity: .6; } .xrow.done.more > .xb > b, .tl2i.done.more b { text-decoration: none; }
   .xrow.late { border-color: var(--danger); } .xrow.late b { color: var(--danger); }
   .erow { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px; display: grid; gap: 6px; }
   .erow.done { opacity: .55; }
@@ -748,6 +746,8 @@
   .dparts li.me { box-shadow: inset 0 0 0 2px var(--c); }
   .dparts small { display: block; color: var(--muted); font-size: 12px; }
   .dparts .check { flex: none; }
+  .dlater { margin-top: 8px; } .dlater > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 12px; color: var(--muted); font-size: 14px; }
+  .dlater > summary::-webkit-details-marker { display: none; } .dlater > summary span { font-weight: 600; } .dlater[open] > summary { margin-bottom: 6px; }
   .dparts li.done .check { background: var(--c); } .dparts li.done .check svg { opacity: 1; }
   .dparts li.done b { text-decoration: line-through; color: var(--muted); }
   #detailBody .btn svg, #detailBody .btn + .btn svg { width: 16px; height: 16px; vertical-align: -3px; }
@@ -1343,7 +1343,6 @@
   <div class="tinner">
     <p class="label" id="tmPhase">Concentración</p>
     <h2 id="tmTask"></h2>
-    <div class="tplant" id="tmPlant" aria-hidden="true">🌰</div>
     <div class="tclock" id="tmClock">25:00</div>
     <div class="chips" id="tmModes" style="justify-content:center">
       <button type="button" class="chip" data-tm="25/5">25 / 5</button>
@@ -1671,7 +1670,7 @@
       <div><span>🔥</span><p><b>Hábitos</b> para cumplir, para dejar, tu sueño y tus rutinas, con rachas.</p></div>
       <div><span>📋</span><p><b>Listas</b> (sin fecha, con bandera 🚩, la compra y tus proyectos). Mantén pulsada una tarea para ver más opciones.</p></div>
       <div><span>⭐</span><p>Cada cosa que haces da <b>puntos</b> y en <b>Progreso</b> ves tus semanas y tus rachas.</p></div>
-      <div><span>⚙️</span><p>¿Te motiva jugar? En <b>Ajustes (la rueda de arriba) → Personalizar → Qué se ve</b> enciendes niveles, logros, premios y el jardín. Y apagas lo que no uses.</p></div>
+      <div><span>⚙️</span><p>¿Te motiva jugar? En <b>Ajustes (la rueda de arriba) → Personalizar → Qué se ve</b> enciendes niveles, logros y premios. Y apagas lo que no uses.</p></div>
     </div>
     <button class="btn primary block" type="button" id="welcomeDone">Empezar</button>
   </div>

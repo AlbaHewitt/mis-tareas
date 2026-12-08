@@ -392,3 +392,70 @@ test('un hábito semanal en días concretos y a una hora sale solo esos días', 
   await page.reload();
   await expect(page.locator('.tl2i', { hasText: 'Gimnasio' })).toHaveCount(1);
 });
+
+const isoOf = (page, off) => page.evaluate(o => { const d = new Date(); d.setDate(d.getDate() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, off);
+async function seedParts(page, parentExtra = {}) {
+  const [ayer, hoy, manana] = [await isoOf(page, -1), await isoOf(page, 0), await isoOf(page, 1)];
+  await page.evaluate(([a, h, m, px]) => localStorage.setItem('mis-tareas-v1', JSON.stringify([
+    { id: 'L', title: 'Lenguajes', cat: 'estudio', date: '', done: false, created: 1, ...px },
+    { id: 'L1', title: 'Tema 1', cat: 'estudio', date: a, parentId: 'L', order: 0, done: false, created: 2 },
+    { id: 'L2', title: 'Tema 2', cat: 'estudio', date: h, parentId: 'L', order: 1, done: false, created: 3 },
+    { id: 'L3', title: 'Tema 3', cat: 'estudio', date: m, parentId: 'L', order: 2, done: false, created: 4 },
+  ])), [ayer, hoy, manana, parentExtra]);
+  await page.reload();
+}
+
+test('en Hoy, una tarea con partes enseña las de hoy y las atrasadas (no las siguientes) y no se tacha entera al marcar una', async ({ page }) => {
+  await seedParts(page);
+  const g = page.locator('.xrow:not(.sub)', { hasText: 'Lenguajes' });
+  await expect(g).toHaveCount(1);
+  await expect(g).toContainText('0/2 partes');
+  await expect(page.locator('.xtoggle.late')).toHaveCount(0); // la atrasada va dentro de su grupo
+  await g.locator('.chev').click();
+  const subs = page.locator('.xsub .xrow.sub');
+  await expect(subs).toHaveCount(2);
+  await expect(page.locator('.xsub')).not.toContainText('Tema 3');
+  await expect(subs.first()).toContainText('era ayer');
+  await subs.first().locator('.ck').click();
+  await expect(g).not.toHaveClass(/done/);
+  await page.locator('#toast').evaluate(el => el.classList.remove('show'));
+  // Al hacer lo de hoy, el grupo se marca pero no se tacha: aún le queda la de mañana
+  await page.locator('.xsub .xrow.sub', { hasText: 'Tema 2' }).locator('.ck').click();
+  await expect(g).toHaveClass(/done/);
+  await expect(g).toHaveClass(/more/);
+  await expect(g).toContainText('Lo de hoy, hecho · 2/3');
+  // En la ficha, las de días posteriores salen plegadas
+  await page.locator('.xsub .xrow.sub', { hasText: 'Tema 2' }).locator('.xb').click();
+  await expect(page.locator('#detailBody > .dparts')).toContainText('Tema 2');
+  await expect(page.locator('#detailBody > .dparts')).not.toContainText('Tema 3');
+  await expect(page.locator('#detailBody .dlater summary')).toContainText('1');
+});
+
+test('si pones la tarea con partes a una hora de hoy, sale a esa hora solo con lo de hoy y lo atrasado', async ({ page }) => {
+  await seedParts(page, { date: await isoOf(page, 0), time: '17:00', endTime: '19:00' });
+  const blk = page.locator('.tl2i', { hasText: 'Lenguajes' });
+  await expect(blk).toHaveCount(1);
+  await expect(blk).toContainText('0/2 partes');
+  await expect(page.locator('#list')).not.toContainText('Tema 3');
+  await expect(page.locator('.xtoggle.late')).toHaveCount(0);
+});
+
+test('lo de Estudio de varias horas que ya había se parte en bloques de 1 h (una vez)', async ({ page }) => {
+  const d = await isoOf(page, 3);
+  await page.evaluate(d => localStorage.setItem('mis-tareas-v1', JSON.stringify([
+    { id: 'P', title: 'Cálculo', cat: 'estudio', date: '', done: false, created: 1 },
+    { id: 'a', title: '3 h · Integrales; Green; Stokes', cat: 'estudio', date: d, parentId: 'P', minutes: 180, done: false, created: 1796000000000 },
+    { id: 'b', title: '2 h · Series de Fourier', cat: 'estudio', date: d, parentId: 'P', minutes: 120, time: '10:00', endTime: '12:00', done: false, created: 1796000000001 },
+    { id: 'c', title: '2 h · Hecha', cat: 'estudio', date: d, parentId: 'P', minutes: 120, done: true, created: 1796000000002 },
+    { id: 'n', title: '2 h · Nueva', cat: 'estudio', date: d, minutes: 120, done: false, created: 1900000000000 },
+  ])), d);
+  await page.reload();
+  await expect.poll(async () => (await saved(page)).length).toBe(8);
+  const by = Object.fromEntries((await saved(page)).map(t => [t.id, t]));
+  expect([by.a.title, by['a-h2'].title, by['a-h3'].title]).toEqual(['1 h · Integrales', '1 h · Green', '1 h · Stokes']);
+  expect([by.a.minutes, by['a-h2'].minutes, by['a-h3'].parentId, by['a-h3'].date]).toEqual([60, 60, 'P', d]);
+  expect([by.b.title, by.b.endTime, by['b-h2'].title, by['b-h2'].time, by['b-h2'].endTime]).toEqual(['1 h · Series de Fourier (1/2)', '11:00', '1 h · Series de Fourier (2/2)', '11:00', '12:00']);
+  expect([by.c.title, by.n.title]).toEqual(['2 h · Hecha', '2 h · Nueva']);
+  await page.reload();
+  await expect.poll(async () => (await saved(page)).length).toBe(8);
+});

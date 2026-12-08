@@ -31,16 +31,15 @@ let extra = { mood: {}, filters: [], garden: [], prefs: {} };
 // Secciones que se pueden apagar en Ajustes → Ayuda y secciones
 const SECTIONS = [
   ['temporizador', 'Temporizador', 'Botón para concentrarte en una tarea'],
-  ['jardin', 'Jardín', 'La planta del temporizador y tu jardín en Progreso'],
   ['recompensas', 'Recompensas', 'Canjear puntos por premios'],
   ['logros', 'Niveles y logros', 'En Progreso'],
   ['estimado', 'Estimado vs real', 'En Progreso'],
 ];
-// Ánimo y diario ya no existen en la app
-const GONE = ['animo', 'diario'];
+// Ánimo, diario y jardín ya no existen en la app
+const GONE = ['animo', 'diario', 'jardin'];
 const on = id => !GONE.includes(id) && !(extra.prefs?.off || []).includes(id);
 // Lo de juego empieza apagado en las cuentas nuevas (se enciende en Ajustes → Personalizar → Qué se ve)
-const GAME_OFF = ['jardin', 'recompensas', 'logros'];
+const GAME_OFF = ['recompensas', 'logros'];
 let monthOffset = 0, calSel = null, sinfechaMode = 'sinfecha', activeFilter = null;
 let loaded = false;
 let view = 'hoy';
@@ -76,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '48';
+document.documentElement.dataset.v = '49';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -487,7 +486,37 @@ function migrate() {
     if (t.cat === 'urgente') { const par = t.parentId ? tasks.find(p => p.id === t.parentId) : null; ch = { ...(ch || {}), flag: !t.parentId, cat: guessCat(par ? par.title : t.title) || '' }; }
     if (ch) { Object.assign(t, ch); delete t.subtasks; delete t.rota; fixes.push(t); }
   });
+  splitStudy(fixes);
   if (fixes.length) store.putMany(fixes).catch(writeFailed);
+}
+// Una sola vez (lo que ya había el 8 de diciembre de 2026): lo de Estudio de más de una hora se parte en bloques de 1 h, el mismo día y seguidos
+const SPLIT_BEFORE = 1796757600000;
+function splitStudy(fixes) {
+  const isStudy = t => t.cat === 'estudio' || /^estudio/i.test(catOf(t.cat).name || '');
+  const parents = new Set(tasks.map(x => x.parentId).filter(Boolean));
+  tasks.slice().forEach(t => {
+    if (t.done || t.repeat || t.kind === 'evento' || t.siriKey !== undefined || !isStudy(t) || !t.created || t.created >= SPLIT_BEFORE || parents.has(t.id)) return;
+    const min = durationMin(t) || Number(t.minutes) || 0, n = Math.min(8, Math.round(min / 60));
+    if (n < 2 || tasks.some(x => x.id === t.id + '-h2')) return;
+    const title = t.title || '';
+    let pre = '', rest = title, m;
+    if ((m = title.match(/^\d+\s*h\s*·\s*/))) { pre = '1 h · '; rest = title.slice(m[0].length); }
+    else if ((m = title.match(/^([^()]{2,40}) \(\d{1,2} h\): /))) { pre = `${m[1]} (1 h): `; rest = title.slice(m[0].length); }
+    // Si el título trae tantos temas (separados por ";") como horas, cada hora se queda con el suyo
+    const segs = rest.split(/;\s+/).map(x => x.trim()).filter(Boolean);
+    const name = i => segs.length === n ? pre + cap(segs[i]) : `${pre}${rest} (${i + 1}/${n})`;
+    const pts = t.points === null || t.points === undefined || t.points === '' ? null : Math.round(Number(t.points) / n);
+    for (let i = 1; i < n; i++) {
+      const { photos, links, notes, ...base } = t;
+      const piece = { ...base, id: t.id + '-h' + (i + 1), title: name(i), minutes: 60, points: pts, notes: '', created: (t.created || Date.now()) + i / 1000 };
+      if (typeof t.order === 'number') piece.order = t.order + i / 100;
+      if (t.time) { piece.time = hhmm(toMin(t.time) + i * 60); piece.endTime = hhmm(toMin(t.time) + (i + 1) * 60); }
+      tasks.push(piece); fixes.push(piece); migrated.add(piece.id);
+    }
+    Object.assign(t, { title: name(0), minutes: 60, points: pts });
+    if (t.time) t.endTime = hhmm(toMin(t.time) + 60);
+    if (!fixes.includes(t)) fixes.push(t);
+  });
 }
 
 // ---------- Acceso ----------
@@ -1319,7 +1348,7 @@ function drawTimer() {
   while (loaded && (store.fb || !configured) && tm.mode !== 'free' && !tm.pausedAt && tm.phase !== 'idle' && guard++ < 50) {
     const len = tm.phase === 'focus' ? L.f : lens().b, e = tmElapsed();
     if (e < len) break;
-    if (tm.phase === 'focus') { creditFocus(Math.round(len / 60000)); plant(len / 60000, true); tm.phase = 'break'; }
+    if (tm.phase === 'focus') { creditFocus(Math.round(len / 60000)); tm.phase = 'break'; }
     else { tm.phase = 'focus'; tm.round++; }
     tm.start = Date.now() - (e - len); tm.paused = 0; tmSave(); beep();
   }
@@ -1328,10 +1357,6 @@ function drawTimer() {
   $('#timer').classList.toggle('break', tm.phase === 'break');
   $('#timer').classList.toggle('paused', !!tm.pausedAt);
   $('#tmTask').textContent = tm.title;
-  // La planta crece mientras te concentras
-  const frac = tm.phase !== 'focus' ? (tm.phase === 'break' ? 1 : 0) : tm.mode === 'free' ? Math.min(1, el / (50 * 60000)) : Math.min(1, tmElapsed() / L.f);
-  $('#tmPlant').hidden = !on('jardin');
-  $('#tmPlant').textContent = frac < .2 ? '🌰' : frac < .45 ? '🌱' : frac < .7 ? '🌿' : frac < .95 ? '🪴' : '🌳';
   $('#tmPhase').textContent = !running ? 'Elige cómo quieres concentrarte' : tm.phase === 'break' ? `Descanso${tm.round % 4 === 0 && tm.mode === '25/5' ? ' largo' : ''}` : tm.mode === 'free' ? 'Concentración libre' : `Concentración · ronda ${tm.round}`;
   $('#tmClock').textContent = !running ? (tm.mode === 'free' ? '00:00' : mmss(L.f)) : tm.mode === 'free' ? mmss(el) : mmss(len - tmElapsed());
   const cur = tm.phase === 'focus' ? Math.floor(tmElapsed() / 60000) : 0;
@@ -1351,8 +1376,6 @@ function stopTimer(complete) {
   if (tm.phase === 'focus') {
     const min = Math.floor(tmElapsed() / 60000);
     creditFocus(min);
-    // Pomodoro dejado a medias = planta marchita; en modo libre, crece si llegas a 10 min
-    if (min >= 1) plant(min, tm.mode === 'free' ? min >= 10 : false);
   }
   const total = tm.total || 0, id = tm.taskId, title = tm.title;
   tm = null; tmSave(); clearInterval(tmTick); wake(false);
@@ -1390,8 +1413,11 @@ const doneAtOf = t => { const day = doneDayOf(t); if (day === todayISO()) return
 // Para deshacer: los puntos de los días que puede tocar (hoy y los de las tareas) antes del cambio
 const ptsSnap = list => { const days = new Set([todayISO()]); list.forEach(t => { days.add(doneDayOf(t)); if (t.ptsDay) days.add(t.ptsDay); }); return Object.fromEntries([...days].map(d => [d, pointsOn(d)])); };
 const ptsRestore = snap => Object.entries(snap).forEach(([d, v]) => { const diff = pointsOn(d) - v; if (diff) addPoints(-diff, d); });
+// Lo que marcas hoy (aunque fuera de otro día) sigue a la vista en Hoy hasta mañana
+const tickedToday = new Set();
 function setDone(t, done) {
   if (!!t.done === done) return;
+  if (done) tickedToday.add(todayISO() + '|' + t.id); else tickedToday.delete(todayISO() + '|' + t.id);
   const day = doneDayOf(t);
   t.done = done; t.doneAt = done ? doneAtOf(t) : null;
   if (done) { t.pts = t.parentId ? partPoints(t) : children(t.id).length ? 0 : taskPoints(t); t.ptsDay = day; addPoints(t.pts, day); }
@@ -2050,7 +2076,6 @@ const PCARDS = [
   ['progreso', 'Tu progreso (el año y sus semanas)', null, p => progCalHTML(p)],
   ['pasos', 'Pasos (de la app Salud)', null, () => saludHTML()],
   ['estimado', 'Estimado vs real', 'estimado', () => estimateHTML()],
-  ['jardin', 'Tu jardín', 'jardin', () => gardenHTML()],
   ['apartados', 'Por apartado', null, p => areasHTML(p)],
 ];
 const progPrefs = () => ({ order: [], off: [], color: {}, mode: {}, areaColor: {}, levels: {}, ...(extra.prefs?.prog || {}) });
@@ -2210,23 +2235,6 @@ function estimateHTML() {
     <p class="hint" style="font-size:15px;color:var(--text)">${Math.abs(diff) < 10 ? 'Calculas muy bien lo que tardas.' : diff > 0 ? `Tardas un <b>${diff} %</b> más de lo que calculas.` : `Tardas un <b>${-diff} %</b> menos de lo que calculas.`}</p>
     <div class="sublist">${rows.slice(0, 8).map(r => { const d = Math.round((r.real / r.est - 1) * 100); return `<div class="rwhist"><span>${esc(r.t.title)}</span><span>${fmtDur(r.est)} → ${fmtDur(r.real)} <b class="${d > 15 ? 'late' : ''}">${d > 0 ? '+' : ''}${d} %</b></span></div>`; }).join('')}</div>
     <p class="hint">Estimado = la hora de inicio a fin o los minutos de la tarea. Real = el tiempo con el temporizador.</p></section>`;
-}
-
-// ---------- Jardín de concentración ----------
-const plantEmoji = p => !p.ok ? '🥀' : p.min < 15 ? '🌱' : p.min < 30 ? '🌿' : p.min < 50 ? '🪴' : '🌳';
-function plant(min, ok) {
-  if (!tm || !on('jardin')) return;
-  extra.garden.push({ d: todayISO(), min: Math.round(min), ok, t: String(tm.title).slice(0, 60) });
-  extra.garden = extra.garden.slice(-600);
-  store.saveExtra('garden').catch(writeFailed);
-}
-function gardenHTML() {
-  const m1 = todayISO().slice(0, 8) + '01', list = extra.garden.filter(p => p.d >= m1);
-  if (!extra.garden.length) return '';
-  const alive = list.filter(p => p.ok).length;
-  return `<section class="summary"><div class="rato-head"><h2>Tu jardín</h2><span class="hint">este mes · ${alive} 🌱${list.length - alive ? ` · ${list.length - alive} 🥀` : ''}</span></div>
-    <div class="garden">${list.length ? list.map(p => `<span title="${esc(p.t)} · ${p.min} min">${plantEmoji(p)}</span>`).join('') : '<p class="hint">Este mes aún no has plantado nada. Toca una tarea y pulsa ⏱ Concentrarme: cada sesión planta algo aquí.</p>'}</div>
-    <p class="hint">Cada sesión de concentración planta algo: 🌱 menos de 15 min, 🌿 15–30, 🪴 30–50, 🌳 más de 50. Si dejas un pomodoro a medias, se marchita 🥀.</p></section>`;
 }
 
 // ---------- Google Calendar ----------
@@ -2406,7 +2414,6 @@ function achievements(full) {
     ['xp1k', '⭐', '1.000 puntos', 'Gana 1.000 puntos', xp >= 1000],
     ['xp10k', '🌟', '10.000 puntos', 'Gana 10.000 puntos', xp >= 10000],
     ['reward', '🎁', 'Te lo has ganado', 'Canjea tu primera recompensa', rewards.redeemed.length >= 1],
-    ['garden', '🌳', 'Jardinera', '10 plantas en tu jardín', extra.garden.filter(p => p.ok).length >= 10],
     ...(full ? [['perfect', '👑', 'Semana perfecta', '7 días seguidos al 100 %', perfect]] : []),
   ];
 }
@@ -2793,7 +2800,7 @@ const ageOn = (t, d) => t.born && d ? Number(d.slice(0, 4)) - t.born : null;
 // Lo de un día: tareas (sin las grandes con partes), repeticiones futuras y rutinas
 function calDayItems(byCat, d) {
   const today = todayISO(), gh = ghostsIn(byCat, d, d)[d] || [];
-  const list = [...tasks.filter(t => byCat(t) && t.date === d && !children(t.id).length), ...gh.map(t => ({ ...t, ghost: true }))];
+  const list = [...tasks.filter(t => byCat(t) && t.date === d && (!children(t.id).length || (t.time && !t.parentId))), ...gh.map(t => ({ ...t, ghost: true }))];
   const timed = [], allDay = [];
   list.forEach(t => {
     const par = t.parentId ? tasks.find(p => p.id === t.parentId) : null, age = ageOn(t, d);
@@ -3095,6 +3102,8 @@ function monthCalHTML(byCat) {
 let detailId = null, detailRoutine = null;
 function openDetails(id) { detailId = id; detailRoutine = null; renderDetails(); openSheet('#detailSheet'); }
 function openRoutineDetails(hid) { detailRoutine = hid; detailId = null; renderDetails(); openSheet('#detailSheet'); }
+let dLaterOpen = null;
+$('#detailBody')?.addEventListener('toggle', e => { const d = e.target; if (d.classList?.contains('dlater')) dLaterOpen = d.open ? d.dataset.root : null; }, true);
 function renderDetails() {
   const body = $('#detailBody'); if (!body) return;
   if (detailRoutine) {
@@ -3110,6 +3119,12 @@ function renderDetails() {
   const t = tasks.find(x => x.id === detailId); if (!t) return closeSheets();
   const root = detailRoot(), parts = children(root.id).sort(sortParts), proj = root.project ? projects.find(p => p.id === root.project) : null;
   const c = catOf(root.cat), pr = progressOf(root.id);
+  // Las partes hasta ese día (y las sin fecha) a la vista; las de días posteriores, plegadas
+  const ref = [todayISO(), t.date || '', t.parentId ? '' : root.date || ''].sort().pop();
+  let soon = parts.filter(p => !p.date || p.date <= ref), later = parts.filter(p => p.date && p.date > ref);
+  if (!soon.length) { soon = later.slice(0, 1); later = later.slice(1); }
+  const partLis = list => list.map(p => `<li class="${p.done ? 'done' : ''} ${p.id === t.id && t.parentId ? 'me' : ''}" style="--c:${colorVar(c.color)}"><button class="check" data-dact="toggle" data-id="${p.id}" aria-label="${p.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(p.title)}">${TICK('var(--surface)')}</button>
+        <span><b>${esc(p.title)}</b><small>${p.date ? friendlyDate(p.date) : 'Sin fecha'}${p.time ? ' · ' + p.time : ''} · ⭐ ${partPoints(p)}</small></span></li>`).join('');
   $('#detailTitle').textContent = root.title;
   const when = t.date ? `${longDate(t.date)}${t.time ? ` · ${t.time}${t.endTime ? '–' + t.endTime : ''}` : ''}` : 'Sin fecha';
   const facts = [
@@ -3127,8 +3142,7 @@ function renderDetails() {
   body.innerHTML = `<div class="dfacts">${facts}</div>
     ${root.notes ? `<p class="dnotes">${esc(root.notes)}</p>` : ''}
     ${parts.length ? `<div class="dprog"><span class="pbar"><i style="width:${pr.total ? pr.done / pr.total * 100 : 0}%"></i></span>${pr.done}/${pr.total} partes</div>
-      <ul class="dparts">${parts.map(p => `<li class="${p.done ? 'done' : ''} ${p.id === t.id && t.parentId ? 'me' : ''}" style="--c:${colorVar(c.color)}"><button class="check" data-dact="toggle" data-id="${p.id}" aria-label="${p.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(p.title)}">${TICK('var(--surface)')}</button>
-        <span><b>${esc(p.title)}</b><small>${p.date ? friendlyDate(p.date) : 'Sin fecha'}${p.time ? ' · ' + p.time : ''} · ⭐ ${partPoints(p)}</small></span></li>`).join('')}</ul>`
+      <ul class="dparts">${partLis(soon)}</ul>${later.length ? `<details class="dlater"${dLaterOpen === root.id ? ' open' : ''} data-root="${root.id}"><summary>Más adelante <span>${later.length}</span></summary><ul class="dparts">${partLis(later)}</ul></details>` : ''}`
       : `<div class="donerow"><button class="btn primary block" type="button" data-dact="toggle" data-id="${t.id}">${t.done ? 'Marcar como pendiente' : '✓ Hecha'}</button>${trashBtn(t)}</div>`}
     ${photosHTML(root.photos || [], `data-ptask="${root.id}"`)}
     ${linksHTML(root.links, { k: 'task', id: root.id })}
@@ -3228,21 +3242,41 @@ function groupHTML(parent, ms, k, whole) {
 let hoyEdit = false;
 const HOUR_PX = 56;
 const openGroups = new Set(); // grupos de partes desplegados (como en Recordatorios)
+// Las partes de una tarea que tocan un día: las de ese día y las atrasadas sin hacer (o hechas hoy)
+const doneOnDay = (c, d) => !!c.done && ((!!c.doneAt && isoDate(new Date(c.doneAt)) === d) || tickedToday.has(d + '|' + c.id));
+const dueParts = (pid, d) => children(pid).filter(c => c.date && (c.date === d || (c.date < d && (!c.done || doneOnDay(c, d))))).sort(sortParts);
 const sortParts = (a, b) => (a.order || 0) - (b.order || 0) || (a.date || '9999').localeCompare(b.date || '9999') || (a.created || 0) - (b.created || 0);
 // Lo de hoy: las partes de una misma tarea a la misma hora (o sin hora) salen juntas como una sola
 function hoyItems(edit) {
-  const today = todayISO(), items = [], extras = [], units = new Map();
-  tasks.filter(t => t.date === today && !children(t.id).length && !(edit && t.done)).sort(sortParts).forEach(t => {
+  const today = todayISO(), items = [], extras = [], units = new Map(), taken = new Set();
+  const place = (it, t) => {
+    if (!t.time) { extras.push(it); return; }
+    const s = toMin(t.time); let e = t.endTime ? toMin(t.endTime) : s + 60; if (e <= s) e += 1440;
+    items.push({ ...it, s, e });
+  };
+  // Una tarea con partes puesta hoy (con o sin hora): sale ella, con dentro solo sus partes de hoy y las atrasadas
+  tasks.filter(p => !p.parentId && p.date === today && children(p.id).length && !(edit && p.done)).sort(sortParts).forEach(p => {
+    const ms = dueParts(p.id, today).filter(x => !(edit && x.done)), pr = progressOf(p.id), done = ms.every(x => x.done), more = done && pr.done < pr.total;
+    ms.forEach(x => taken.add(x.id));
+    place({ key: 'hs' + p.id, ids: ms.map(x => x.id), move: [p.id], id: p.id, members: ms, multi: ms.length > 0, more, color: colorVar(catOf(p.cat).color), title: p.title,
+      sub: more ? (ms.length ? `Lo de hoy, hecho · ${pr.done}/${pr.total}` : `Nada pendiente hoy · ${pr.done}/${pr.total}`) : ms.length ? `${ms.filter(x => x.done).length}/${ms.length} partes` : '✓ Terminada', done, flag: !!p.flag }, p);
+  });
+  tasks.filter(t => t.date === today && !children(t.id).length && !taken.has(t.id) && !(edit && t.done)).sort(sortParts).forEach(t => {
     const k = t.parentId ? `p|${t.parentId}|${t.time || ''}|${t.endTime || ''}` : 't|' + t.id;
     if (!units.has(k)) units.set(k, []); units.get(k).push(t);
   });
   units.forEach((ms, k) => {
-    const t = ms[0], par = t.parentId ? tasks.find(p => p.id === t.parentId) : null, multi = ms.length > 1 || (!!par && par.date === today);
-    const it = { key: 'h' + k, ids: ms.map(x => x.id), id: t.id, members: ms, multi, color: colorVar(catOf(t.cat).color),
-      title: par ? par.title : t.title, sub: par ? (multi ? `${ms.filter(x => x.done).length}/${ms.length} partes` : t.title) : '', done: ms.every(x => x.done), flag: ms.some(x => x.flag || par?.flag) };
-    if (!t.time) { extras.push(it); return; }
-    const s = toMin(t.time); let e = t.endTime ? toMin(t.endTime) : s + 60; if (e <= s) e += 1440;
-    items.push({ ...it, s, e });
+    const t = ms[0], par = t.parentId ? tasks.find(p => p.id === t.parentId) : null, own = ms.map(x => x.id);
+    // Lo atrasado de esa misma tarea va dentro de su grupo de hoy (lo de días posteriores, no)
+    if (par) dueParts(par.id, today).filter(x => x.date < today && !taken.has(x.id) && !(edit && x.done)).forEach(x => { taken.add(x.id); ms.push(x); });
+    ms.sort(sortParts);
+    own.forEach(id => taken.add(id));
+    const multi = ms.length > 1 || (!!par && par.date === today), done = ms.every(x => x.done), pr = par ? progressOf(par.id) : null;
+    // Si lo de hoy está hecho pero a la tarea aún le quedan partes, no se tacha entera
+    const more = !!pr && done && pr.done < pr.total;
+    const it = { key: 'h' + k, ids: ms.map(x => x.id), move: own, id: t.id, members: ms, multi, more, color: colorVar(catOf(t.cat).color),
+      title: par ? par.title : t.title, sub: par ? (more ? `Lo de hoy, hecho · ${pr.done}/${pr.total}` : multi ? `${ms.filter(x => x.done).length}/${ms.length} partes` : t.title) : '', done, flag: ms.some(x => x.flag || par?.flag) };
+    place(it, t);
   });
   // Los hábitos con hora salen en su hueco, como una tarea más (se marcan desde ahí)
   habits.filter(h => habitAt(h, today)).forEach(h => {
@@ -3255,7 +3289,7 @@ function hoyItems(edit) {
     let e = last + 30; if (e <= s) e += 1440;
     items.push({ s, e, routine: h.id, id: h.id, title: h.name, sub: `${done.size}/${h.steps.length} pasos`, color: 'var(--accent)', done: done.size === h.steps.length });
   });
-  return { items: items.sort((a, b) => a.s - b.s || a.e - b.e), extras, late: tasks.filter(t => isLate(t) && !children(t.id).length).sort(sortTasks) };
+  return { items: items.sort((a, b) => a.s - b.s || a.e - b.e), extras, late: tasks.filter(t => isLate(t) && !children(t.id).length && !taken.has(t.id)).sort(sortTasks) };
 }
 const ckBtn = it => `<button class="ck${it.done ? ' on' : ''}" style="--c:${it.color}" ${it.routine ? `data-act="rall" data-id="${it.routine}"` : it.habit ? `data-act="hok" data-id="${it.habit}"` : `data-act="gtoggle" data-ids="${it.ids.join(',')}"`} aria-label="${it.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(it.title)}">${TICK('var(--surface)')}</button>`;
 const itemText = it => `<b>${it.flag && !it.done ? '<span class="flagmark" aria-label="Con bandera">🚩</span>' : ''}${esc(it.title)}${it.sub ? `<small class="tsub">${esc(it.sub)}</small>` : ''}</b>`;
@@ -3276,8 +3310,8 @@ function hoyHTML() {
   else if (!any) html += `<div class="empty"><strong>Nada para hoy</strong><span>Pulsa + y escríbelo como lo dirías: “mañana a las 8 correr” o “llamar al médico el lunes”.</span></div>`;
   const row = (it, cls) => {
     const open = it.multi && openGroups.has(it.key);
-    return `<div class="xrow ${cls}">${ckBtn(it)}<span class="xb" data-act="${it.multi ? 'gopen' : 'details'}" data-id="${it.id}" data-key="${it.key || ''}">${itemText(it)}</span>${it.multi ? `<button class="chev${open ? ' open' : ''}" data-act="gopen" data-key="${it.key}" aria-label="Ver las partes" aria-expanded="${open}">›</button>` : rowActs(it.id, it.title)}</div>
-      ${open ? `<div class="xsub">${it.members.map(m => `<div class="xrow sub ${m.done ? 'done' : ''}">${ckBtn({ ids: [m.id], color: it.color, done: m.done, title: m.title })}<span class="xb" data-act="details" data-id="${m.id}"><b>${esc(m.title)}</b></span></div>`).join('')}</div>` : ''}`;
+    return `<div class="xrow ${cls}${it.more ? ' more' : ''}">${ckBtn(it)}<span class="xb" data-act="${it.multi ? 'gopen' : 'details'}" data-id="${it.id}" data-key="${it.key || ''}">${itemText(it)}</span>${it.multi ? `<button class="chev${open ? ' open' : ''}" data-act="gopen" data-key="${it.key}" aria-label="Ver las partes" aria-expanded="${open}">›</button>` : rowActs(it.id, it.title)}</div>
+      ${open ? `<div class="xsub">${it.members.map(m => `<div class="xrow sub ${m.done ? 'done' : ''}">${ckBtn({ ids: [m.id], color: it.color, done: m.done, title: m.title })}<span class="xb" data-act="details" data-id="${m.id}"><b>${esc(m.title)}${m.date && m.date < todayISO() ? `<small class="tsub">era ${friendlyDate(m.date).toLowerCase()}</small>` : ''}</b></span></div>`).join('')}</div>` : ''}`;
   };
   // Lo que no tiene hora y lo que quedó de otros días: un botón arriba que se despliega
   const fold = (k, icon, label, n, cls, inner) => { const op = lsGet('hoy-' + k) === '1';
@@ -3313,10 +3347,10 @@ function timelineHTML(items, now, edit) {
     const pos = `top:${top(i.s) + 1}px;height:${h}px;left:calc(3.4em + (100% - 3.4em) * ${i.lane / nl});width:calc((100% - 3.4em) / ${nl} - 4px)`;
     if (edit) {
       const drag = !i.routine && !i.habit;
-      return `<div class="tl2i ${drag ? 'drag' : 'fixed'}" style="${pos}"${drag ? ` data-drag="${i.ids.join(',')}" data-s="${i.s}" data-e="${i.e}"` : ''}>
+      return `<div class="tl2i ${drag ? 'drag' : 'fixed'}" style="${pos}"${drag ? ` data-drag="${(i.move || i.ids).join(',')}" data-s="${i.s}" data-e="${i.e}"` : ''}>
         ${drag ? '<span class="hdl t" data-h="t"></span>' : ''}<span class="dot" style="background:${i.color}"></span>${itemText(i)}<small class="tlt">${hhmm(i.s)}–${hhmm(i.e)}</small>${drag ? '<span class="hdl b" data-h="b"></span>' : ''}</div>`;
     }
-    return `<div class="tl2i ${st}" style="${pos}">${ckBtn(i)}<span class="tlb" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}">${itemText(i)}</span></div>`;
+    return `<div class="tl2i ${st}${i.more ? ' more' : ''}" style="${pos}">${ckBtn(i)}<span class="tlb" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}">${itemText(i)}</span></div>`;
   }).join('') + '</div>';
   return html;
 }
@@ -3327,7 +3361,7 @@ function hoyEditHTML(items, extras) {
   return `<div class="hoyhead"><b>Editar hoy</b><button class="btn primary small" data-act="hoysave">Guardar</button></div>
     <button class="btn block" type="button" data-act="organize" style="margin-bottom:8px">✨ Organizar: darles hora o traer de Sin fecha</button>
     <p class="hint" style="margin:0 2px 8px">Toca una tarea para cambiar su hora. Mantén pulsado y arrastra para moverla; tira de su borde de arriba o de abajo para alargarla o acortarla. Para quitarle la hora, arrástrala a “Quitar hora”.</p>
-    ${loose.length ? `<h2 class="group"><span>Sin hora</span><span>${loose.length}</span></h2><div class="xchips">${loose.map(x => `<span class="xchip" data-xdrag="${x.ids.join(',')}"><span class="dot" style="background:${x.color}"></span>${esc(x.title)}${x.sub ? ` · <small>${esc(x.sub)}</small>` : ''}</span>`).join('')}</div>` : ''}
+    ${loose.length ? `<h2 class="group"><span>Sin hora</span><span>${loose.length}</span></h2><div class="xchips">${loose.map(x => `<span class="xchip" data-xdrag="${(x.move || x.ids).join(',')}"><span class="dot" style="background:${x.color}"></span>${esc(x.title)}${x.sub ? ` · <small>${esc(x.sub)}</small>` : ''}</span>`).join('')}</div>` : ''}
     ${timelineHTML(items, toMin(nowHM()), true)}`;
 }
 // --- Arrastrar (manteniendo pulsado) y tocar para cambiar la hora ---
