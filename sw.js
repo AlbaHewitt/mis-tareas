@@ -1,6 +1,6 @@
 // Guarda la app para que abra al instante y sin conexión.
 // Sube VERSION cada vez que publiques cambios.
-const VERSION = 'v49';
+const VERSION = 'v50';
 const CACHE = 'mis-tareas-' + VERSION;
 const COVERS = 'mis-portadas';
 // Como mucho 400 portadas guardadas: si hay más, se quitan las más antiguas

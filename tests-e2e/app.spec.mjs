@@ -332,10 +332,35 @@ test('arrastrar una tarea encima de otra la mete dentro, y se despliega; sin Tab
   await expect(page.locator('#list')).not.toContainText('Tablero');
   await dragOnto(page, 'li.task[data-id="a"] .t', 'li.task[data-id="b"] .t');
   await expect.poll(async () => (await saved(page)).find(t => t.id === 'a').parentId).toBe('b');
-  await expect(page.locator('li.tgroup[data-gid="b"]')).toBeVisible();
-  await expect(page.locator('li.tgroup .gparts')).toContainText('Comprar billetes');
+  // Se ve como una tarea normal con su flecha, y la de dentro como otra tarea, un poco metida
+  await expect(page.locator('li.task.haskids[data-id="b"] .kchev')).toBeVisible();
+  await expect(page.locator('li.task.haskids[data-id="b"] [data-act="tedit"]')).toBeVisible();
+  await expect(page.locator('li.task.nsub[data-id="a"]')).toContainText('Comprar billetes');
   await page.locator('#toastUndo').click();
   await expect.poll(async () => (await saved(page)).find(t => t.id === 'a').parentId || '').toBe('');
+});
+
+test('una tarea metida en otra se saca arrastrándola fuera (como en Recordatorios)', async ({ page }) => {
+  await page.evaluate(() => { const n = Date.now(); localStorage.setItem('mis-tareas-v1', JSON.stringify([
+    { id: 'b', title: 'Preparar viaje', date: '', created: n }, { id: 'a', title: 'Comprar billetes', date: '', parentId: 'b', created: n + 1 },
+    { id: 'c', title: 'Reservar hotel', date: '', parentId: 'b', created: n + 2 }])); });
+  await page.reload();
+  await tab(page, 'sinfecha').click();
+  await page.locator('[data-act="lsel"][data-k="sinfecha"]').click();
+  await page.locator('li.task[data-id="b"] .kchev').click();
+  // Soltarla encima de su hermana no hace nada
+  await dragOnto(page, 'li.task.nsub[data-id="a"] .t', 'li.task.nsub[data-id="c"] .t');
+  expect((await saved(page)).find(t => t.id === 'a').parentId).toBe('b');
+  // Soltarla en la franja de arriba la saca
+  const a = await page.locator('li.task.nsub[data-id="a"] .t').boundingBox();
+  await page.mouse.move(a.x + 20, a.y + a.height / 2); await page.mouse.down();
+  await page.waitForTimeout(650);
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(a.x + 20, a.y + a.height / 2 - (a.y + a.height / 2 - 40) * i / 8); await page.waitForTimeout(25); }
+  await expect(page.locator('#liftOut')).toContainText('Preparar viaje');
+  await page.mouse.up();
+  await expect.poll(async () => (await saved(page)).find(t => t.id === 'a').parentId || '').toBe('');
+  await expect(page.locator('li.task[data-id="a"]:not(.nsub)')).toBeVisible();
+  await expect(page.locator('#toastText')).toContainText('ya no está dentro de Preparar viaje');
 });
 
 test('borrar una tarea que se repite: solo esta (pasa a la siguiente) o todas', async ({ page }) => {
@@ -458,4 +483,45 @@ test('lo de Estudio de varias horas que ya había se parte en bloques de 1 h (un
   expect([by.c.title, by.n.title]).toEqual(['2 h · Hecha', '2 h · Nueva']);
   await page.reload();
   await expect.poll(async () => (await saved(page)).length).toBe(8);
+});
+
+test('los hábitos de algunos días solo enseñan esos días abajo (semanales y mensuales) y no cuentan hoy si no les toca', async ({ page }) => {
+  const dow = await page.evaluate(() => new Date().getDay()), dom = await page.evaluate(() => new Date().getDate());
+  const otherDom = dom === 1 ? 2 : 1;
+  await page.evaluate(([w, m]) => localStorage.setItem('mis-tareas-habitos', JSON.stringify([
+    { id: 'a', name: 'Gimnasio', kind: 'build', freq: 'weekly', days: [w, (w + 2) % 7], log: {} },
+    { id: 'b', name: 'Finanzas', kind: 'build', freq: 'monthly', mdays: [m, 28], log: {} },
+    { id: 'c', name: 'Beber agua', kind: 'build', freq: 'daily', log: {} },
+  ])), [(dow + 1) % 7, otherDom]);
+  await page.reload();
+  await tab(page, 'habitos').click();
+  await expect(page.locator('.hab', { hasText: 'Gimnasio' }).locator('.dots i')).toHaveCount(2);
+  await expect(page.locator('.hab', { hasText: 'Beber agua' }).locator('.dots i')).toHaveCount(7);
+  const fin = page.locator('.hab', { hasText: 'Finanzas' });
+  await expect(fin.locator('.dots i')).toHaveCount(2);
+  await expect(fin).toContainText(`días ${Math.min(otherDom, 28)}, ${Math.max(otherDom, 28)}`);
+  await expect(page.locator('.summary .hint').first()).toHaveText(dom === 28 ? '0 de 2 hábitos' : '0 de 1 hábitos');
+  // En el formulario se eligen los días del mes
+  await page.locator('.hab', { hasText: 'Finanzas' }).locator('[data-act="hedit"]').click();
+  await expect(page.locator('#hMDaysField')).toBeVisible();
+  await expect(page.locator('#hMDays [aria-pressed="true"]')).toHaveCount(2);
+  await expect(page.locator('#hTargetField')).toBeHidden();
+});
+
+test('cada parte de una tarea grande tiene sus botones: editarla (fecha…) y borrarla sin entrar en la grande', async ({ page }) => {
+  await seedParts(page);
+  await page.locator('.xrow:not(.sub)', { hasText: 'Lenguajes' }).locator('.chev').click();
+  // Editar una parte abre su propio formulario
+  await page.locator('.xsub .xrow.sub', { hasText: 'Tema 2' }).locator('[data-act="tedit"]').click();
+  await expect(page.locator('#title')).toHaveValue('Tema 2');
+  await expect(page.locator('#partsField')).toBeHidden();
+  await page.locator('#title').fill('Tema 2 bis');
+  await page.locator('#title').press('Enter');
+  await expect.poll(async () => (await saved(page)).find(t => t.id === 'L2')).toMatchObject({ title: 'Tema 2 bis', parentId: 'L' });
+  // En la ficha, cada parte también: Más → Borrar
+  await page.locator('.xsub .xrow.sub', { hasText: 'Tema 2 bis' }).locator('.xb').click();
+  await page.locator('#detailBody .dlater summary').click();
+  await page.locator('#detailBody li', { hasText: 'Tema 3' }).locator('[data-dact="pmore"]').click();
+  await page.locator('#ctxBody [data-ctx="del"]').click();
+  await expect.poll(async () => (await saved(page)).some(t => t.id === 'L3')).toBe(false);
 });

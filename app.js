@@ -75,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '49';
+document.documentElement.dataset.v = '50';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -167,9 +167,11 @@ function cleanHabit(h) {
     minutes: Number(h.minutes) > 0 ? Math.min(240, Math.round(Number(h.minutes))) : 10,
     order: Number(h.order) || Date.now(), log,
   };
-  if (kind === 'build' && ['daily', 'weekly'].includes(out.freq) && hm(h.time)) out.time = h.time;
+  if (kind === 'build' && ['daily', 'weekly', 'monthly'].includes(out.freq) && hm(h.time)) out.time = h.time;
   // Semanal en días concretos (p. ej. L X V): las veces por semana son esos días
   if (kind === 'build' && out.freq === 'weekly' && Array.isArray(h.days)) { const ds = [...new Set(h.days.map(Number))].filter(d => d >= 0 && d <= 6); if (ds.length) { out.days = ds; out.target = ds.length; } }
+  // Mensual en días concretos del mes (p. ej. el 1 y el 15): las veces al mes son esos días
+  if (kind === 'build' && out.freq === 'monthly' && Array.isArray(h.mdays)) { const ds = [...new Set(h.mdays.map(Number))].filter(d => d >= 1 && d <= 31).sort((a, b) => a - b); if (ds.length) { out.mdays = ds; out.target = ds.length; } }
   if (kind === 'build' && out.freq === 'daily' && Number(h.qty) > 1) {
     const counts = {}; Object.entries(h.counts || {}).sort().slice(-400).forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number(v) >= 0) counts[k] = Math.round(Number(v)); });
     Object.assign(out, { qty: Math.min(1e6, Math.round(Number(h.qty))), unit: String(h.unit || '').slice(0, 20), counts });
@@ -1789,8 +1791,11 @@ const SLEEP_DEFAULT = { name: 'Rutina de sueño', kind: 'sleep', minutes: 20, be
 const habitDoneToday = h => h.kind === 'routine' ? (h.log[todayISO()] === 1 || !applies(h, todayISO())) : (h.kind === 'quit' || h.kind === 'sleep') ? h.log[todayISO()] !== undefined
   : PERIODIC.includes(h.freq) ? (habitOK(h, todayISO()) || periodCount(h, periodStart(h, todayISO())) >= h.target) : habitOK(h, todayISO());
 // Un hábito con hora sale en Hoy y en la Agenda: cada día si es diario; si es semanal, solo sus días
-const habitAt = (h, d) => h.kind === 'build' && !!h.time && (h.freq === 'daily' || (h.freq === 'weekly' && !!h.days?.includes(parseISO(d).getDay())));
-const habDays = h => h.days?.length ? DAY_ORDER.filter(d => h.days.includes(d)).map(d => DAY_LETTER[d]).join(' ') : '';
+// Los días que le tocan a un hábito: semanal con días elegidos, o mensual con días del mes (el 31 cuenta como el último en meses cortos)
+const mdayOf = d => { const x = parseISO(d), last = dim(x.getFullYear(), x.getMonth()); return x.getDate() === last ? [x.getDate(), ...Array.from({ length: 31 - last }, (_, i) => last + i + 1)] : [x.getDate()]; };
+const habitDue = (h, d) => h.kind !== 'build' ? true : h.freq === 'weekly' && h.days?.length ? h.days.includes(parseISO(d).getDay()) : h.freq === 'monthly' && h.mdays?.length ? mdayOf(d).some(n => h.mdays.includes(n)) : true;
+const habitAt = (h, d) => h.kind === 'build' && !!h.time && (h.freq === 'daily' || ((h.freq === 'weekly' && !!h.days?.length) || (h.freq === 'monthly' && !!h.mdays?.length)) && habitDue(h, d));
+const habDays = h => h.freq === 'monthly' && h.mdays?.length ? 'día' + (h.mdays.length > 1 ? 's ' : ' ') + h.mdays.join(', ') : h.days?.length ? DAY_ORDER.filter(d => h.days.includes(d)).map(d => DAY_LETTER[d]).join(' ') : '';
 const sortedHabits = () => [...habits].sort((a, b) => a.order - b.order);
 function setHabit(id, val) {
   const h = habits.find(x => x.id === id); if (!h) return;
@@ -1808,7 +1813,15 @@ function setHabit(id, val) {
 }
 function dotsHTML(h) {
   const mon = mondayOf(todayISO()), today = todayISO();
-  return `<div class="dots">${DAY_ORDER.map((wd, i) => { const d = addDays(mon, i), v = h.log[d]; return `<i class="${v === 1 ? 'on' : v === -1 ? 'bad' : d > today ? 'off' : d < today ? 'past' : ''}">${DAY_LETTER[wd]}</i>`; }).join('')}</div>`;
+  // Si solo le tocan algunos días, salen solo esos
+  const list = DAY_ORDER.map((wd, i) => [wd, addDays(mon, i)]).filter(([, d]) => h.freq !== 'weekly' || habitDue(h, d));
+  return `<div class="dots"${list.length < 7 ? ` style="grid-template-columns:repeat(${list.length},minmax(0,34px))"` : ''}>${list.map(([wd, d]) => { const v = h.log[d]; return `<i class="${v === 1 ? 'on' : v === -1 ? 'bad' : d > today ? 'off' : d < today ? 'past' : ''}">${DAY_LETTER[wd]}</i>`; }).join('')}</div>`;
+}
+// Mensual en días concretos: los días de este mes que le tocan
+function mdotsHTML(h) {
+  const today = todayISO(), m1 = today.slice(0, 8), x = parseISO(today), last = dim(x.getFullYear(), x.getMonth());
+  const days = [...new Set(h.mdays.map(n => Math.min(n, last)))];
+  return `<div class="dots hmdays" style="grid-template-columns:repeat(${Math.min(7, days.length)},minmax(0,34px))">${days.map(n => { const d = m1 + pad(n), v = h.log[d]; return `<i class="${v === 1 ? 'on' : d > today ? 'off' : d < today ? 'past' : ''}">${n}</i>`; }).join('')}</div>`;
 }
 const PUNIT = { weekly: ['semana', 'semanas', 'esta semana'], monthly: ['mes', 'meses', 'este mes'], yearly: ['año', 'años', 'este año'] };
 // Para los de cada mes o cada año: los últimos meses o años, en verde los cumplidos
@@ -1832,12 +1845,12 @@ function habitRowHTML(h) {
     ? `<div class="qbtns"><button class="qb ok ${v === 1 ? 'on' : ''}" data-act="hok" data-id="${h.id}" aria-label="Lo he evitado hoy">✓</button><button class="qb bad ${v === -1 ? 'on' : ''}" data-act="hbad" data-id="${h.id}" aria-label="Hoy he caído">✗</button></div>`
     : `<button class="hcheck ${v === 1 ? 'on' : ''}" data-act="hok" data-id="${h.id}" aria-label="Hecho hoy: ${esc(h.name)}">${TICK('var(--surface)')}</button>`;
   return `<div class="hab ${h.kind}" style="--c:${h.kind === 'quit' ? 'var(--k-turquesa)' : 'var(--k-verde)'}">
-    <div class="hb"><div class="n">${esc(h.name)}${habOrdering ? moveBtns(h) : editBtn('hedit', 'Editar hábito', h.id)}</div>${meta ? `<div class="m">${meta}</div>` : ''}${h.freq === 'monthly' || h.freq === 'yearly' ? periodDotsHTML(h) : dotsHTML(h)}</div>${actions}</div>`;
+    <div class="hb"><div class="n">${esc(h.name)}${habOrdering ? moveBtns(h) : editBtn('hedit', 'Editar hábito', h.id)}</div>${meta ? `<div class="m">${meta}</div>` : ''}${h.freq === 'monthly' && h.mdays?.length ? mdotsHTML(h) : h.freq === 'monthly' || h.freq === 'yearly' ? periodDotsHTML(h) : dotsHTML(h)}</div>${actions}</div>`;
 }
 function habitsViewHTML() {
-  const today = todayISO(), all = sortedHabits(), nOk = all.filter(habitDoneToday).length;
-  let html = all.length ? `<section class="summary"><div class="rato-head"><h2>Hoy</h2><span class="hint">${nOk} de ${all.length} hábitos</span></div>
-    <div class="rato-meter" style="max-width:none"><div class="bar"><i style="width:${all.length ? nOk / all.length * 100 : 0}%"></i></div></div></section>` : '';
+  const today = todayISO(), all = sortedHabits(), due = all.filter(h => habitDue(h, today) && applies(h, today)), nOk = due.filter(habitDoneToday).length;
+  let html = all.length ? `<section class="summary"><div class="rato-head"><h2>Hoy</h2><span class="hint">${nOk} de ${due.length} hábitos</span></div>
+    <div class="rato-meter" style="max-width:none"><div class="bar"><i style="width:${due.length ? nOk / due.length * 100 : 0}%"></i></div></div></section>` : '';
   if (!all.length) {
     return html + `<div class="empty"><strong>Aún no tienes hábitos</strong><span>Crea los que quieres cumplir y los que quieres dejar.</span>
       <button class="btn primary" data-act="hseed" style="margin-top:10px">Añadir hábitos de ejemplo</button>
@@ -1885,19 +1898,23 @@ function renderHabitChips() {
   $('#hRoutineFields').hidden = hKind !== 'routine';
   if (hKind === 'routine') renderSteps();
   $('#hQtyField').hidden = hKind !== 'build' || hFreq !== 'daily';
-  $('#hTimeField').hidden = $('#hTimeHint').hidden = hKind !== 'build' || !['daily', 'weekly'].includes(hFreq);
-  const wk = hKind === 'build' && hFreq === 'weekly';
+  $('#hTimeField').hidden = $('#hTimeHint').hidden = hKind !== 'build' || !['daily', 'weekly', 'monthly'].includes(hFreq);
+  const wk = hKind === 'build' && hFreq === 'weekly', mo = hKind === 'build' && hFreq === 'monthly';
+  $('#hMDaysField').hidden = !mo;
+  $('#hMDays').innerHTML = Array.from({ length: 31 }, (_, i) => `<button type="button" class="chip" data-mday="${i + 1}" aria-pressed="${hMDays.includes(i + 1)}">${i + 1}</button>`).join('');
+  if (mo && hMDays.length) $('#hTargetField').hidden = true;
   $('#hWDaysField').hidden = !wk;
   $('#hWDays').innerHTML = DAY_ORDER.map(d => `<button type="button" class="chip" data-wday="${d}" aria-pressed="${hWDays.includes(d)}">${DAY_LETTER[d]}</button>`).join('');
   if (wk && hWDays.length) $('#hTargetField').hidden = true;
-  $('#hTimeHint').textContent = wk ? (hWDays.length ? 'Con hora, sale en Hoy y en la Agenda esos días en su hueco.' : 'Elige los días para que salga en Hoy y en la Agenda a esa hora.') : 'Con hora, sale en Hoy y en la Agenda en su hueco, y lo marcas desde ahí.';
+  $('#hTimeHint').textContent = mo ? (hMDays.length ? 'Con hora, sale en Hoy y en la Agenda esos días del mes en su hueco.' : 'Elige los días del mes para que salga en Hoy y en la Agenda a esa hora.') : wk ? (hWDays.length ? 'Con hora, sale en Hoy y en la Agenda esos días en su hueco.' : 'Elige los días para que salga en Hoy y en la Agenda a esa hora.') : 'Con hora, sale en Hoy y en la Agenda en su hueco, y lo marcas desde ahí.';
   $('#hTimeText').textContent = $('#hTime').value || 'Sin hora'; $('#hTimeClear').hidden = !$('#hTime').value;
   $('#hMinLabel').textContent = hKind === 'quit' ? 'Puntos por cada día que lo evitas' : hKind === 'sleep' ? 'Puntos por cada noche cumplida' : 'Minutos (= puntos al cumplirlo)';
   ['hBed', 'hWakeWk', 'hWakeWe'].forEach(k => { $('#' + k + 'Text').textContent = $('#' + k).value || '—'; });
 }
 ['hBed', 'hWakeWk', 'hWakeWe', 'hTime'].forEach(k => $('#' + k).addEventListener('change', renderHabitChips));
 $('#hTimeClear').addEventListener('click', () => { $('#hTime').value = ''; renderHabitChips(); });
-let hSteps = [], hRDays = [], hWDays = [];
+let hSteps = [], hRDays = [], hWDays = [], hMDays = [];
+$('#hMDays').addEventListener('click', e => { const b = e.target.closest('[data-mday]'); if (!b) return; const d = +b.dataset.mday; hMDays = hMDays.includes(d) ? hMDays.filter(x => x !== d) : [...hMDays, d]; renderHabitChips(); });
 $('#hWDays').addEventListener('click', e => { const b = e.target.closest('[data-wday]'); if (!b) return; const d = +b.dataset.wday; hWDays = hWDays.includes(d) ? hWDays.filter(x => x !== d) : [...hWDays, d]; renderHabitChips(); });
 function renderSteps() {
   $('#hRDays').innerHTML = DAY_ORDER.map(d => `<button type="button" class="chip" data-rday="${d}" aria-pressed="${hRDays.includes(d)}">${DAY_LETTER[d]}</button>`).join('');
@@ -1926,6 +1943,7 @@ function openHabit(id) {
   hSteps = h && h.kind === 'routine' ? h.steps.map(s => ({ ...s })) : [];
   hRDays = h && h.kind === 'routine' ? [...(h.days || [])] : [1, 2, 3, 4, 5, 6, 0];
   hWDays = h && h.kind === 'build' && h.freq === 'weekly' ? [...(h.days || [])] : [];
+  hMDays = h && h.kind === 'build' && h.freq === 'monthly' ? [...(h.mdays || [])] : [];
   $('#habitTitle').textContent = h ? 'Editar hábito' : 'Nuevo hábito';
   $('#hSave').textContent = h ? 'Guardar' : 'Crear hábito';
   $('#hDelete').hidden = !h; $('#hDelete').textContent = 'Borrar hábito'; hDelArmed = false;
@@ -1947,7 +1965,7 @@ $('#hSuggest').addEventListener('click', e => {
 $('#habitSheet').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#hName').value.trim(); if (!name) { $('#hName').focus(); return; }
-  const data = { name, kind: hKind, freq: hFreq, target: Number($('#hTarget').value) || (hFreq === 'weekly' ? 3 : 1), minutes: Number($('#hMin').value) || 10, qty: Number($('#hQty').value) || 0, unit: $('#hUnit').value.trim(), time: $('#hTime').value, days: hKind === 'build' && hFreq === 'weekly' ? hWDays : [] };
+  const data = { name, kind: hKind, freq: hFreq, target: Number($('#hTarget').value) || (hFreq === 'weekly' ? 3 : 1), minutes: Number($('#hMin').value) || 10, qty: Number($('#hQty').value) || 0, unit: $('#hUnit').value.trim(), time: $('#hTime').value, days: hKind === 'build' && hFreq === 'weekly' ? hWDays : [], mdays: hKind === 'build' && hFreq === 'monthly' ? hMDays : [] };
   if (hKind === 'routine') {
     const steps = hSteps.filter(s => s.text.trim() && s.time).map(s => ({ ...s, text: s.text.trim() }));
     if (!steps.length) { $('#hStepAdd').focus(); return; }
@@ -1955,7 +1973,7 @@ $('#habitSheet').addEventListener('submit', e => {
   }
   if (hKind === 'sleep') Object.assign(data, { bed: $('#hBed').value, wakeWk: $('#hWakeWk').value, wakeWe: $('#hWakeWe').value, hours: Number($('#hHours').value), tol: Number($('#hTol').value) });
   let h = editingHabit ? habits.find(x => x.id === editingHabit) : null;
-  if (h) { const c = cleanHabit({ ...h, ...data }); if (!(c.qty > 1)) { delete h.qty; delete h.unit; delete h.counts; } if (!c.time) delete h.time; if (h.kind === 'build' && !c.days) delete h.days; Object.assign(h, c); }
+  if (h) { const c = cleanHabit({ ...h, ...data }); if (!(c.qty > 1)) { delete h.qty; delete h.unit; delete h.counts; } if (!c.time) delete h.time; if (h.kind === 'build' && !c.days) delete h.days; if (!c.mdays) delete h.mdays; Object.assign(h, c); }
   else { h = { id: 'h' + uid(), ...cleanHabit({ ...data, order: Date.now() }) }; habits.push(h); }
   store.putHabit(h).catch(writeFailed); closeSheets(); render();
 });
@@ -3124,7 +3142,8 @@ function renderDetails() {
   let soon = parts.filter(p => !p.date || p.date <= ref), later = parts.filter(p => p.date && p.date > ref);
   if (!soon.length) { soon = later.slice(0, 1); later = later.slice(1); }
   const partLis = list => list.map(p => `<li class="${p.done ? 'done' : ''} ${p.id === t.id && t.parentId ? 'me' : ''}" style="--c:${colorVar(c.color)}"><button class="check" data-dact="toggle" data-id="${p.id}" aria-label="${p.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(p.title)}">${TICK('var(--surface)')}</button>
-        <span><b>${esc(p.title)}</b><small>${p.date ? friendlyDate(p.date) : 'Sin fecha'}${p.time ? ' · ' + p.time : ''} · ⭐ ${partPoints(p)}</small></span></li>`).join('');
+        <span><b>${esc(p.title)}</b><small>${p.date ? friendlyDate(p.date) : 'Sin fecha'}${p.time ? ' · ' + p.time : ''} · ⭐ ${partPoints(p)}</small></span>
+        <span class="tacts"><button type="button" class="tbtn2" data-dact="edit" data-id="${p.id}" aria-label="Editar ${esc(p.title)}" title="Editar">${SLIDERS}</button><button type="button" class="tbtn2" data-dact="pmore" data-id="${p.id}" aria-label="Más cosas de ${esc(p.title)}" title="Más">${DOTS}</button></span></li>`).join('');
   $('#detailTitle').textContent = root.title;
   const when = t.date ? `${longDate(t.date)}${t.time ? ` · ${t.time}${t.endTime ? '–' + t.endTime : ''}` : ''}` : 'Sin fecha';
   const facts = [
@@ -3165,6 +3184,7 @@ $('#detailBody').addEventListener('click', e => {
   else if (dact === 'doing') { const t = tasks.find(x => x.id === id); if (t) { setStatus(t, t.status === 'doing' ? '' : 'doing'); renderDetails(); } }
   else if (dact === 'dup') { closeSheets(); duplicateTask(id); }
   else if (dact === 'more') openCtx(id, true);
+  else if (dact === 'pmore') openCtx(id);
   else if (dact === 'del') { closeSheets(); remove(id); }
   else if (dact === 'draw') openDraw(null, async data => { const fid = await putFile(data, 'draw'); setPhotoList({ kind: 'task', id }, [...photoList({ kind: 'task', id }), fid]); renderDetails(); });
   else if (dact === 'link') openLinkPicker({ k: 'task', id });
@@ -3214,7 +3234,7 @@ function listItemsHTML(list) {
     if (seen.has(x.id)) return;
     // Una tarea con partes en esta misma lista: sale como un grupo desplegable con ellas dentro
     const own = !x.parentId ? list.filter(y => y.parentId === x.id) : [];
-    if (own.length) { own.forEach(y => seen.add(y.id)); out.push(groupHTML(x, own.sort(sortParts), 'p' + x.id, true)); return; }
+    if (own.length) { own.forEach(y => seen.add(y.id)); out.push(nestHTML(x, own.sort(sortParts))); return; }
     if (!x.parentId) { out.push(taskHTML(x)); return; }
     if (inList.has(x.parentId)) return;
     const k = x.parentId + '|' + (x.date || '');
@@ -3234,7 +3254,7 @@ function groupHTML(parent, ms, k, whole) {
       <div class="body" ${whole ? `data-act="details" data-id="${parent.id}"` : `data-act="gopen" data-key="${key}"`}><div class="t">${esc(parent.title)}</div><div class="meta">${cats.some(x => x.id === parent.cat) ? `<span class="catn" title="${esc(catOf(parent.cat).name)}"><span class="dot" style="background:${c}"></span></span>` : ''}${whole ? '' : `<span>${ms.filter(m => m.done).length}/${ms.length} partes hoy</span>`}<span class="prog"><span class="pbar"><i style="width:${pct}%"></i></span>${pr.done}/${pr.total} · ${pct}%</span></div></div>
       <button class="more chev${open ? ' open' : ''}" data-act="gopen" data-key="${key}" aria-label="Ver las partes" aria-expanded="${open}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
-    ${open ? `<ul class="gparts">${ms.map(m => `<li class="${m.done ? 'done' : ''}"><button class="check" data-act="toggle" data-id="${m.id}" aria-label="Completar: ${esc(m.title)}">${TICK('var(--surface)')}</button><span data-act="details" data-id="${m.id}">${esc(m.title)}${m.time ? `<small>${m.time}${m.endTime ? '–' + m.endTime : ''}</small>` : ''}</span></li>`).join('')}</ul>` : ''}
+    ${open ? `<ul class="gparts">${ms.map(m => `<li class="${m.done ? 'done' : ''}"><button class="check" data-act="toggle" data-id="${m.id}" aria-label="Completar: ${esc(m.title)}">${TICK('var(--surface)')}</button><span data-act="details" data-id="${m.id}">${esc(m.title)}${m.time ? `<small>${m.time}${m.endTime ? '–' + m.endTime : ''}</small>` : ''}</span>${rowActs(m.id, m.title)}</li>`).join('')}</ul>` : ''}
   </li>`;
 }
 
@@ -3311,7 +3331,7 @@ function hoyHTML() {
   const row = (it, cls) => {
     const open = it.multi && openGroups.has(it.key);
     return `<div class="xrow ${cls}${it.more ? ' more' : ''}">${ckBtn(it)}<span class="xb" data-act="${it.multi ? 'gopen' : 'details'}" data-id="${it.id}" data-key="${it.key || ''}">${itemText(it)}</span>${it.multi ? `<button class="chev${open ? ' open' : ''}" data-act="gopen" data-key="${it.key}" aria-label="Ver las partes" aria-expanded="${open}">›</button>` : rowActs(it.id, it.title)}</div>
-      ${open ? `<div class="xsub">${it.members.map(m => `<div class="xrow sub ${m.done ? 'done' : ''}">${ckBtn({ ids: [m.id], color: it.color, done: m.done, title: m.title })}<span class="xb" data-act="details" data-id="${m.id}"><b>${esc(m.title)}${m.date && m.date < todayISO() ? `<small class="tsub">era ${friendlyDate(m.date).toLowerCase()}</small>` : ''}</b></span></div>`).join('')}</div>` : ''}`;
+      ${open ? `<div class="xsub">${it.members.map(m => `<div class="xrow sub ${m.done ? 'done' : ''}">${ckBtn({ ids: [m.id], color: it.color, done: m.done, title: m.title })}<span class="xb" data-act="details" data-id="${m.id}"><b>${esc(m.title)}${m.date && m.date < todayISO() ? `<small class="tsub">era ${friendlyDate(m.date).toLowerCase()}</small>` : ''}</b></span>${rowActs(m.id, m.title)}</div>`).join('')}</div>` : ''}`;
   };
   // Lo que no tiene hora y lo que quedó de otros días: un botón arriba que se despliega
   const fold = (k, icon, label, n, cls, inner) => { const op = lsGet('hoy-' + k) === '1';
@@ -3684,7 +3704,7 @@ $('#ctxBody').addEventListener('change', e => {
 
 // ---------- Mantener pulsado en las listas: menú; arrastrando, al Mes (cambia el día) o encima de otra tarea (se mete dentro) ----------
 let lpPress = null, lift = null;
-const liftRow = t => t?.closest('li.task[data-id]:not(.tgroup), #list .xrow:not(.sub):has(> .xb[data-act=details][data-id])');
+const liftRow = t => t?.closest('li.task[data-id]:not(.tgroup), #list .xrow:has(> .xb[data-act=details][data-id])');
 const rowId = el => el.dataset.id || el.dataset.gid || el.querySelector(':scope > .xb[data-id]')?.dataset.id;
 $('#list').addEventListener('pointerdown', e => {
   if (e.button > 0 || hoyEdit || !e.isPrimary) return;
@@ -3701,15 +3721,22 @@ function liftBegin(p) {
   g.className = 'liftghost'; g.textContent = tasks.find(x => x.id === p.id)?.title || '';
   g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${Math.min(r.width, 280)}px`;
   document.body.append(g); lift.ghost = g; lift.dx = p.x - r.left; lift.dy = p.y - r.top;
+  // Una parte se puede sacar: soltándola fuera de su grupo o en esta franja
+  const t = tasks.find(x => x.id === p.id), par = t?.parentId && !lift.month ? tasks.find(x => x.id === t.parentId) : null;
+  if (par) { const z = document.createElement('div'); z.id = 'liftOut'; z.textContent = `⤴ Suéltala aquí (o fuera de «${par.title}») para sacarla`; document.body.append(z); lift.out = z; lift.parent = par.id; }
 }
 // Dónde se suelta: en el Mes, un día; en una lista, otra tarea (no ella misma ni una de sus partes)
 function liftTarget(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
   if (lift?.month) return el.closest('.mcell');
-  const row = el.closest('#list li.task[data-id], #list li.tgroup[data-gid], #list .xrow:not(.sub):has(> .xb[data-id])');
-  if (!row || row === lift?.el) return null;
+  if (el.closest('#liftOut')) return null;
+  const row = el.closest('#list li.task[data-id], #list li.tgroup[data-gid], #list .xrow:has(> .xb[data-id]), #list .xsub');
+  if (!row) return null;
+  if (row === lift?.el || row.classList.contains('xsub')) return 'self';
   const id = rowId(row), t = tasks.find(z => z.id === id), root = t?.parentId ? tasks.find(z => z.id === t.parentId) || t : t;
-  return root && root.id !== lift?.id && root.parentId !== lift?.id ? row : null;
+  // Encima de su propia tarea o de otra parte de ella: se queda donde está
+  if (root && lift?.parent && root.id === lift.parent) return 'self';
+  return root && root.id !== lift?.id && root.parentId !== lift?.id ? row : 'self';
 }
 document.addEventListener('touchmove', e => { if (lift?.ghost) e.preventDefault(); }, { passive: false });
 document.addEventListener('pointermove', e => {
@@ -3720,17 +3747,20 @@ document.addEventListener('pointermove', e => {
   lift.ghost.style.left = e.clientX - lift.dx + 'px'; lift.ghost.style.top = e.clientY - lift.dy + 'px';
   tlAutoScroll(e.clientY);
   const tg = lift.moved ? liftTarget(e.clientX, e.clientY) : null;
-  document.querySelectorAll('#list .drop').forEach(x => x !== tg && x.classList.remove('drop')); tg?.classList.add('drop');
+  const row = typeof tg === 'string' ? null : tg;
+  document.querySelectorAll('#list .drop').forEach(x => x !== row && x.classList.remove('drop')); row?.classList.add('drop');
+  lift.out?.classList.toggle('on', lift.moved && tg === null);
 }, { passive: false });
 function liftEnd(e, cancel) {
   if (lpPress) { clearTimeout(lpPress.timer); lpPress = null; return; }
   const L = lift; if (!L) return;
   const tg = !cancel && L.moved ? liftTarget(e.clientX, e.clientY) : null; lift = null;
-  L.el.classList.remove('held'); L.ghost?.remove(); document.querySelectorAll('#list .drop').forEach(x => x.classList.remove('drop'));
+  L.el.classList.remove('held'); L.ghost?.remove(); L.out?.remove(); document.querySelectorAll('#list .drop').forEach(x => x.classList.remove('drop'));
   quiet(); if (cancel) return;
   const t = tasks.find(x => x.id === L.id); if (!t) return;
   if (!L.moved) { setTimeout(() => openCtx(t.id), 60); return; }
-  if (!tg) return;
+  if (tg === 'self') return;
+  if (!tg) { if (L.parent && t.parentId === L.parent) unnestTask(t); return; }
   if (L.month) { if (tg.dataset.d && tg.dataset.d !== t.date) { calSel = tg.dataset.d; moveTaskTo(t, { date: tg.dataset.d }); } return; }
   nestTask(t, tasks.find(x => x.id === rowId(tg)));
 }
@@ -3746,6 +3776,17 @@ function nestTask(t, target) {
   openGroups.add('lp' + root.id); openGroups.add(`hp|${root.id}|${t.time || ''}|${t.endTime || ''}`);
   const n = children(root.id).length;
   showToast(`${t.title} → dentro de ${root.title} (${n} ${n === 1 ? 'parte' : 'partes'})`, () => { restore(snaps); store.putMany(snaps).catch(writeFailed); });
+  render();
+}
+// Sacar una parte: vuelve a ser una tarea suelta (con su fecha, si la tiene)
+function unnestTask(t) {
+  const par = tasks.find(x => x.id === t.parentId), snaps = snapshot([t, ...(par ? [par] : [])]);
+  t.parentId = ''; delete t.order;
+  const writes = [t];
+  // Si la grande se había dado por hecha y ya no le quedan partes, sigue como estaba; si le quedan y todas están hechas, se completa
+  if (par) { const pr = progressOf(par.id); if (pr.total && pr.done === pr.total && !par.done) { setDone(par, true); writes.push(par); } }
+  store.putMany(writes).catch(writeFailed);
+  showToast(`${t.title} ya no está dentro de ${par ? par.title : 'la otra'}`, () => { restore(snaps); });
   render();
 }
 document.addEventListener('pointerup', e => liftEnd(e, false));
@@ -5047,10 +5088,11 @@ function planHTML(x, pr) {
   else if (due && pr.done >= due) bits.push('al día');
   return bits.length ? `<span>${bits.join(' · ')}</span>` : '';
 }
-function taskHTML(x) {
+function taskHTML(x, o = {}) {
   const cat = catOf(x.cat), c = colorVar(cat.color), late = isLate(x);
   const showDate = x.date && (view === 'hechas' || late || query || (view === 'sinfecha') || (x.parentId && view !== 'semana' && view !== 'hoy'));
-  const parent = x.parentId ? tasks.find(p => p.id === x.parentId) : null;
+  // o.sub: una parte debajo de su tarea (se ve como una tarea más, solo con su nombre); o.kids: la tarea que las tiene, con su flecha
+  const parent = x.parentId && !o.sub ? tasks.find(p => p.id === x.parentId) : null;
   const pr = progressOf(x.id), ppr = parent ? progressOf(parent.id) : null;
   const pct = o => o.total ? Math.round(o.done / o.total * 100) : 0;
   const proj = x.project && view !== 'sinfecha' ? projects.find(p => p.id === x.project) : null, age = ageOn(x, x.date);
@@ -5063,8 +5105,8 @@ function taskHTML(x) {
     showDate ? `<span class="${late ? 'late' : ''}">${friendlyDate(x.date)}</span>` : '',
     x.repeat ? `<span>↻ ${repeatLabel(x)}${x.until ? ' hasta ' + friendlyDate(x.until).toLowerCase() : ''}</span>` : '',
     x.repeat && !x.done && currentStreak(x) >= 2 ? `<span class="streak">🔥 ${currentStreak(x)}</span>` : '',
-    pr.total ? `<span class="prog"><span class="pbar"><i style="width:${pct(pr)}%"></i></span>${pr.done}/${pr.total} · ${pct(pr)}%</span>` : '',
-    pr.total && !x.done ? planHTML(x, pr) : '',
+    pr.total && o.kids ? `<span class="kidsn">${pr.done}/${pr.total}</span>` : pr.total ? `<span class="prog"><span class="pbar"><i style="width:${pct(pr)}%"></i></span>${pr.done}/${pr.total} · ${pct(pr)}%</span>` : '',
+    pr.total && !x.done && !o.kids ? planHTML(x, pr) : '',
     parent ? `<span class="prog"><span class="pbar"><i style="width:${pct(ppr)}%"></i></span>${ppr.done}/${ppr.total} · ${pct(ppr)}%</span>` : '',
     !x.time && x.minutes && !x.done ? `<span>⏱ ${fmtMin(x.minutes)}</span>` : '',
     x.focus ? `<span>⏱ ${fmtDur(x.focus)}</span>` : '',
@@ -5074,7 +5116,7 @@ function taskHTML(x) {
     (x.photos || []).length ? `<span>🖼 ${x.photos.length}</span>` : '',
     (x.links || []).length ? `<span>🔗 ${x.links.length}</span>` : '',
   ].join('');
-  return `<li class="task ${x.done ? 'done' : ''}" data-id="${x.id}" style="--c:${c}">
+  return `<li class="task ${x.done ? 'done' : ''}${o.sub ? ' nsub' : ''}${o.kids ? ' haskids' : ''}" data-id="${x.id}" style="--c:${c}">
     <div class="swipe-bg" aria-hidden="true">
       <span class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>${x.done ? 'Pendiente' : 'Hecha'}</span>
       <span class="r">Borrar<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>
@@ -5082,8 +5124,13 @@ function taskHTML(x) {
     <div class="row">
       <button class="check" data-act="toggle" data-id="${x.id}" aria-label="${x.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(x.title)}">${TICK('var(--surface)')}</button>
       <div class="body" data-act="details" data-id="${x.id}"><div class="t">${parent ? `${esc(parent.title)}<small class="tsub">${esc(x.title)}</small>` : esc(x.title)}</div><div class="meta">${meta}</div>${x.notes ? `<div class="notes">${esc(x.notes)}</div>` : ''}</div>
-      ${rowActs(x.id, x.title)}
+      ${o.kids ? `<button class="kchev${o.kids.open ? ' open' : ''}" data-act="gopen" data-key="${o.kids.key}" aria-label="${o.kids.open ? 'Ocultar' : 'Ver'} sus ${pr.total} partes" aria-expanded="${o.kids.open}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}${rowActs(x.id, x.title)}
     </div></li>`;
+}
+// Como en Recordatorios: la tarea con su flecha y, desplegada, sus partes debajo como tareas normales
+function nestHTML(x, own) {
+  const key = 'lp' + x.id, open = openGroups.has(key);
+  return taskHTML(x, { kids: { key, open } }) + (open ? own.map(m => taskHTML(m, { sub: true })).join('') : '');
 }
 const groupedOrFlat = list => {
   const dated = list.filter(x => x.date), undated = list.filter(x => !x.date);
