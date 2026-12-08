@@ -69,15 +69,19 @@ test('lo que lleva bandera se ve siempre en Hoy y se completa con un toque', asy
   expect((await saved(page)).find(t => t.title === 'Estudiar tema 3').done).toBe(true);
 });
 
-test('Agenda → Año: las flechas cambian de año', async ({ page }) => {
+test('Agenda: solo Semana y Mes; tocando un día del mes se abre ese día y se vuelve al mes', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('cal-mode', 'lista')); // lo que tuviera guardado de antes ya no existe
+  await page.reload();
   await tab(page, 'semana').click();
-  await page.locator('[data-act="calmode"][data-m="ano"]').click();
-  const title = page.locator('.weeknav strong'), year = Number(await title.textContent());
-  await page.locator('[data-act="calnext"]').click();
-  await expect(title).toHaveText(String(year + 1));
-  await page.locator('[data-act="calprev"]').click();
-  await page.locator('[data-act="calprev"]').click();
-  await expect(title).toHaveText(String(year - 1));
+  await expect(page.locator('[data-act="calmode"]')).toHaveText(['Semana', 'Mes']);
+  await page.locator('[data-act="calmode"][data-m="mes"]').click();
+  const d = await page.locator('.mcell').nth(15).getAttribute('data-d');
+  await page.locator(`.mcell[data-d="${d}"]`).click();
+  await expect(page.locator('.cgrid')).toBeVisible();
+  await expect(page.locator('[data-act="calmode"].on')).toHaveCount(0);
+  await page.locator('.calback').click();
+  await expect(page.locator('.mcell').first()).toBeVisible();
+  await expect(page.locator('[data-act="calmode"][data-m="mes"]')).toHaveClass(/on/);
 });
 
 test('Progreso: vacío al empezar, con datos al completar algo y sin el juego encendido', async ({ page }) => {

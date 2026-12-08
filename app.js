@@ -75,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '50';
+document.documentElement.dataset.v = '51';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -2798,14 +2798,14 @@ function ghostsIn(byCat, from, to) {
 }
 // --- Calendario del mes ---
 // ---------- Calendario: día, varios días, mes, año y lista (como un calendario de verdad) ----------
-let calMode = (() => { try { return localStorage.getItem('cal-mode') || (innerWidth >= 820 ? 'semana' : 'mes'); } catch { return 'mes'; } })();
-const CAL_MODES = [['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['ano', 'Año'], ['lista', 'Lista']];
+// La Agenda es Semana o Mes; el día se abre tocándolo en el mes (Lista, 3 días y Año ya no existen)
+let calMode = (() => { try { const m = localStorage.getItem('cal-mode'); return ['semana', 'mes'].includes(m) ? m : (innerWidth >= 820 ? 'semana' : 'mes'); } catch { return 'mes'; } })();
+const CAL_MODES = [['semana', 'Semana'], ['mes', 'Mes']];
 const lsNum = (k, d) => { try { const v = Number(localStorage.getItem(k)); return v > 0 ? v : d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
-// Cuántos días se ven (pellizcando a lo ancho) y lo que mide cada hora (pellizcando a lo alto)
-let calN = Math.min(7, Math.max(2, lsNum('cal-n', innerWidth >= 820 ? 7 : 3))), calPX = Math.min(160, Math.max(24, lsNum('cal-px', 56)));
-let listDays = 30;
+// La semana son 7 días; lo que mide cada hora se cambia pellizcando a lo alto
+let calN = 7, calPX = Math.min(160, Math.max(24, lsNum('cal-px', 56)));
 const calDate = () => calSel || (monthOffset ? monthDate(todayISO(), monthOffset, 1) : todayISO());
 const calPrefs = () => ({ weekNums: innerWidth >= 820, noWeekend: false, ...(extra.prefs?.cal || {}) });
 const isWE = d => [0, 6].includes(parseISO(d).getDay());
@@ -2842,18 +2842,6 @@ const calBlock = (i, top, nl, compact) => { const drag = !i.ghost && !i.routine 
   return `<button class="cblk${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}" style="top:${top(i.s)}px;height:${Math.max(18, (i.e - i.s) / 60 * calPX - 2)}px;left:calc(100% * ${i.lane / nl} + 2px);width:calc(100% / ${nl} - 5px);--c:${i.color}" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}"${drag ? ` data-cdrag="${i.id}" data-s="${i.s}" data-e="${i.e}"` : ''}>
   ${drag ? '<i class="cres t" data-ch="t"></i>' : ''}<b>${i.flag ? '🚩 ' : ''}${esc(i.title)}</b>${!compact && i.sub ? `<small>${esc(i.sub)}</small>` : ''}<small class="ctime">${hhmm(i.s)}${!compact && i.loc ? ' · 📍 ' + esc(i.loc) : ''}</small>${drag ? '<i class="cres b" data-ch="b"></i>' : ''}</button>`; };
 const wxTxt = (w, short) => w ? `<small class="wx" title="${w.max}° / ${w.min}°">${w.i}${short ? '' : ` ${w.max}°<span>/${w.min}°</span>`}</small>` : '';
-// Lista de lo que viene: día a día, sin rutinas
-function listCalHTML(byCat) {
-  const today = todayISO(); let html = '', n = 0;
-  for (let k = 0; k < listDays; k++) {
-    const d = addDays(today, k), x = calDayItems(byCat, d), items = [...x.allDay.map(i => ({ ...i, s: -1 })), ...x.timed.filter(i => !i.routine && !i.habit)];
-    if (!items.length) continue; n += items.length;
-    const lbl = k === 0 ? 'Hoy' : k === 1 ? 'Mañana' : cap(parseISO(d).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }));
-    html += `<h2 class="group lday"><button type="button" data-act="calgo" data-d="${d}">${lbl}${wxTxt(wxOf(d))}</button><span>${items.length}</span></h2><div class="clist">${items.map(i => `<button class="crow${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}" style="--c:${i.color}" data-act="details" data-id="${i.id}"><span class="cwhen">${i.s < 0 ? 'todo el día' : `${hhmm(i.s)}<br><small>${hhmm(i.e % 1440)}</small>`}</span><span class="cwhat"><b>${i.flag ? '🚩 ' : ''}${esc(i.title)}</b>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}${i.loc ? `<small>📍 ${esc(i.loc)}</small>` : ''}</span>${i.ghost ? '<small class="crep">↻</small>' : ''}</button>`).join('')}</div>`;
-  }
-  if (!n) html = `<p class="empty">No tienes nada apuntado en los próximos ${listDays} días.</p>`;
-  return html + `<button class="btn ghost block" data-act="calmore" style="margin-top:10px">Ver ${listDays + 30 > 365 ? 'más' : '30 días más'}</button>`;
-}
 // Rejilla de horas (arriba lo que tiene hora; debajo, lo que no)
 function calGridHTML(byCat, days) {
   const today = todayISO(), now = toMin(nowHM()), data = days.map(d => calDayItems(byCat, d)), all = data.flatMap(x => x.timed), PX = calPX;
@@ -2866,48 +2854,30 @@ function calGridHTML(byCat, days) {
     return `<div class="cg-col${d === today ? ' today' : ''}" data-d="${d}" data-sh="${startH}">${d === today && now >= startH * 60 && now <= endH * 60 ? `<div class="tl2now" style="top:${top(now)}px;left:0"></div>` : ''}${t.map(i => calBlock(i, top, nl, compact)).join('')}</div>`; }).join('');
   return `<div class="cgrid${multi ? ' week' : ''}${compact ? ' compact' : ''}" style="--n:${days.length}">${head}${data.some(x => x.allDay.length) ? allDay : allDay.replace('class="cg-all"', 'class="cg-all empty"')}<div class="cg-body" style="height:${H}px">${hours}<div class="cg-cols">${cols}</div></div></div>`;
 }
-function yearCalHTML(byCat) {
-  const base = parseISO(calDate()), y = base.getFullYear(), today = todayISO(), from = `${y}-01-01`, to = `${y}-12-31`;
-  const busy = new Set(tasks.filter(t => byCat(t) && t.date >= from && t.date <= to).map(t => t.date)); Object.keys(ghostsIn(byCat, from, to)).forEach(d => busy.add(d));
-  return `<div class="ycal">${[...Array(12)].map((_, m) => { const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, n = dim(y, m);
-    let cells = '<span></span>'.repeat(lead);
-    for (let day = 1; day <= n; day++) { const d = `${y}-${pad(m + 1)}-${pad(day)}`; cells += `<button class="${d === today ? 'today' : ''}${busy.has(d) ? ' busy' : ''}" data-act="calgo" data-d="${d}">${day}</button>`; }
-    return `<div class="ymonth"><button class="ymt" data-act="calmonth" data-d="${y}-${pad(m + 1)}-01">${cap(first.toLocaleDateString('es-ES', { month: 'long' }))}</button><div class="ygrid">${cells}</div></div>`; }).join('')}</div>`;
-}
-const gridLabel = () => calN >= 7 ? 'Semana' : `${calN} días`;
 function calendarHTML(byCat) {
   const d = calDate(), x = parseISO(d), days = calMode === 'dia' || calMode === 'semana' ? gridDays() : [];
   const fmt = (v, o) => parseISO(v).toLocaleDateString('es-ES', o), wk = calPrefs().weekNums;
   const title = calMode === 'dia' ? `${cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}${wxTxt(wxOf(d))}`
     : calMode === 'semana' ? `${fmt(days[0], { day: 'numeric', month: 'short' })} – ${fmt(days[days.length - 1], { day: 'numeric', month: 'short', year: 'numeric' })}${wk && calN >= 7 ? ` <small class="wkn">S${isoWeek(days[0])}</small>` : ''}`
-    : calMode === 'ano' ? String(x.getFullYear()) : '';
-  let html = `<div class="calbar"><div class="segs">${CAL_MODES.map(([m, l]) => `<button type="button" class="seg ${calMode === m ? 'on' : ''}" data-act="calmode" data-m="${m}">${m === 'semana' ? gridLabel() : l}</button>`).join('')}</div><button class="btn small" data-act="caltoday">Hoy</button></div>`;
+    : '';
+  let html = `<div class="calbar"><div class="segs">${CAL_MODES.map(([m, l]) => `<button type="button" class="seg ${calMode === m ? 'on' : ''}" data-act="calmode" data-m="${m}">${l}</button>`).join('')}</div><button class="btn small" data-act="caltoday">Hoy</button></div>`;
   if (calMode === 'mes') return html + monthCalHTML(byCat);
-  if (calMode === 'lista') return html + listCalHTML(byCat);
+  if (calMode === 'dia') html += `<button class="btn ghost small calback" data-act="calmonth" data-d="${d}">‹ ${cap(x.toLocaleDateString('es-ES', { month: 'long' }))}</button>`;
   html += `<div class="weeknav"><button class="iconbtn" data-act="calprev" aria-label="Anterior">‹</button><strong>${title}</strong><button class="iconbtn" data-act="calnext" aria-label="Siguiente">›</button></div>`;
-  if (calMode === 'ano') return html + yearCalHTML(byCat);
-  return html + calGridHTML(byCat, days) + `<p class="hint" style="text-align:center">Toca un hueco para apuntar algo, o mantén pulsado y arrastra para elegir las horas · mantén pulsada una tarea para moverla (o suéltala sin moverla para ver más opciones) · pellizca para ver más o menos ${calMode === 'dia' ? 'días' : 'días u horas'}</p>`;
+  return html + calGridHTML(byCat, days) + `<p class="hint" style="text-align:center">Toca un hueco para apuntar algo, o mantén pulsado y arrastra para elegir las horas · mantén pulsada una tarea para moverla (o suéltala sin moverla para ver más opciones) · pellizca hacia arriba o abajo para ver las horas más grandes o más pequeñas</p>`;
 }
-// El mismo día y mes, n años antes o después (el 29 de febrero pasa al 28 si ese año no lo tiene)
-function yearDate(d, n) { const x = parseISO(d), y = x.getFullYear() + n, m = x.getMonth(); return isoDate(new Date(y, m, Math.min(x.getDate(), dim(y, m)))); }
 function calNav(n) {
   const d = calDate();
   if (calMode === 'mes') { monthOffset += n; calSel = null; }
   else if (calMode === 'dia') calSel = addDays(d, n);
-  else if (calMode === 'semana') calSel = addDays(d, (calN >= 7 ? 7 : calN) * n);
-  else calSel = yearDate(d, n);
+  else calSel = addDays(d, 7 * n);
   if (calMode !== 'mes') syncMonth();
   render();
 }
 // El mes que se ve sigue al día elegido
 function syncMonth() { const a = parseISO(calSel || todayISO()), t = parseISO(todayISO()); monthOffset = (a.getFullYear() - t.getFullYear()) * 12 + a.getMonth() - t.getMonth(); }
-function setCalN(n) {
-  const was = calMode === 'dia' ? 1 : calN;
-  if (n === was) return false;
-  if (n <= 1) calMode = 'dia'; else { calMode = 'semana'; calN = n; }
-  lsSet('cal-mode', calMode); lsSet('cal-n', calN);
-  return true;
-}
+// Pellizcar a lo ancho ya no cambia cuántos días se ven (la semana siempre son 7)
+function setCalN() { return false; }
 // Zoom de las horas, dejando quieto lo que está bajo los dedos
 function zoomHours(px, y) {
   px = Math.round(Math.min(160, Math.max(24, px))); if (px === calPX) return;
@@ -3041,7 +3011,7 @@ function cDrop(e, cancel) {
 }
 document.addEventListener('pointerup', e => cDrop(e, false));
 document.addEventListener('pointercancel', e => cDrop(e, true));
-// Pellizcar: a lo ancho cambia cuántos días se ven; a lo alto, lo que mide cada hora
+// Pellizcar a lo alto: lo que mide cada hora
 $('#list').addEventListener('touchstart', e => {
   if (view !== 'semana' || !['dia', 'semana'].includes(calMode) || e.touches.length !== 2 || !e.target.closest('.cgrid')) return;
   const [a, b] = e.touches;
@@ -3079,7 +3049,7 @@ $('#list').addEventListener('wheel', e => {
 }, { passive: false });
 // Deslizar a los lados para cambiar de día, semana, mes o año
 let calSwipe = null;
-$('#list').addEventListener('pointerdown', e => { if (view === 'semana' && calMode !== 'lista' && e.isPrimary && !e.target.closest('li.task, input, .wkscroll, .sscroll, .cres')) calSwipe = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+$('#list').addEventListener('pointerdown', e => { if (view === 'semana' && e.isPrimary && !e.target.closest('li.task, input, .wkscroll, .sscroll, .cres')) calSwipe = { x: e.clientX, y: e.clientY, t: Date.now() }; });
 $('#list').addEventListener('pointerup', e => {
   const s = calSwipe; calSwipe = null; if (!s || view !== 'semana' || cDrag || cSel || cMoved || pinch || Date.now() - pinchEnd < 400) return;
   const dx = e.clientX - s.x, dy = e.clientY - s.y;
@@ -3584,7 +3554,7 @@ $('#miniCal').addEventListener('click', e => {
   const v = b.dataset.mini;
   if (v === 'prev' || v === 'next') { miniOff += v === 'next' ? 1 : -1; $('#miniCal').innerHTML = miniCalHTML(); return; }
   if (query) { query = ''; $('#searchInput').value = ''; $('#searchBar').hidden = true; $('#searchBtn').setAttribute('aria-pressed', 'false'); }
-  view = 'semana'; activeFilter = null; calSel = v; if (['ano', 'lista'].includes(calMode)) calMode = 'dia'; syncMonth(); $('#scroller').scrollTop = 0; render();
+  view = 'semana'; activeFilter = null; calSel = v; calMode = 'dia'; syncMonth(); $('#scroller').scrollTop = 0; render();
 });
 
 // ---------- Atajos de teclado (iPad con teclado u ordenador) ----------
@@ -3601,9 +3571,9 @@ document.addEventListener('keydown', e => {
   const go = v => { if (query) { query = ''; $('#searchInput').value = ''; $('#searchBar').hidden = true; } view = v; activeFilter = null; showDone = false; $('#scroller').scrollTop = 0; render(); };
   const agenda = m => { view = 'semana'; activeFilter = null; calMode = m; lsSet('cal-mode', m); if (m === 'mes') syncMonth(); render(); };
   if (k === 't') { if (view === 'semana') { calSel = null; monthOffset = 0; render(); } else go('hoy'); }
-  else if (k === 'ArrowLeft' || k === 'ArrowRight') { if (view !== 'semana' || calMode === 'lista') return; calNav(k === 'ArrowRight' ? 1 : -1); }
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') { if (view !== 'semana') return; calNav(k === 'ArrowRight' ? 1 : -1); }
   else if (k === 'n') { view === 'habitos' ? openHabit(null) : $('#fab').click(); }
-  else if ('dsmal'.includes(k) && k.length === 1) agenda({ d: 'dia', s: 'semana', m: 'mes', a: 'ano', l: 'lista' }[k]);
+  else if ('sm'.includes(k) && k.length === 1) agenda({ s: 'semana', m: 'mes' }[k]);
   else if (/^[1-5]$/.test(k)) go(['hoy', 'semana', 'habitos', 'sinfecha', 'hechas'][+k - 1]);
   else if (k === '/') $('#searchBtn').click();
   else if (k === '+' || k === '=') { if (view === 'semana') zoomHours(calPX * 1.2); }
@@ -5322,7 +5292,7 @@ $('#list').addEventListener('click', e => {
   else if (act === 'mood') setMood(el.dataset.k, Number(el.dataset.v));
   else if (act === 'sfmode') { sinfechaMode = el.dataset.m; render(); }
   else if (act === 'mprev' || act === 'mnext') { monthOffset += act === 'mnext' ? 1 : -1; calSel = null; render(); }
-  else if (act === 'calday') { calSel = el.dataset.d; const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
+  else if (act === 'calday') { calSel = el.dataset.d; calMode = 'dia'; syncMonth(); $('#scroller').scrollTop = 0; render(); }
   else if (act === 'someday') { const t = tasks.find(x => x.id === id); if (t) { const s = snapshot([t]); t.someday = true; t.date = ''; store.put(t).catch(writeFailed); showToast(`“${t.title}” → Algún día`, () => restore(s)); render(); } }
   else if (act === 'hok') setHabit(id, 1);
   else if (act === 'hbad') setHabit(id, -1);
@@ -5340,7 +5310,6 @@ $('#list').addEventListener('click', e => {
   else if (act === 'areasedit') { areasEdit = !areasEdit; render(); }
   else if (act === 'goal') openGoal();
   else if (act === 'mvlate') moveTasks(lateTasks().filter(t => (view === 'hoy' || byCatNow(t)) && !children(t.id).length), el.dataset.to);
-  else if (act === 'calmore') { listDays = Math.min(366, listDays + 30); render(); }
   else if (act === 'horder') { habOrdering = !habOrdering; render(); }
   else if (act === 'hmove') moveHabit(id, Number(el.dataset.dir));
   else if (act === 'habdone') { try { localStorage.setItem('hab-done', localStorage.getItem('hab-done') === '1' ? '0' : '1'); } catch {} render(); }
