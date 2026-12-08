@@ -76,7 +76,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '44';
+document.documentElement.dataset.v = '45';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -2475,12 +2475,15 @@ function itemSort(kind, list) {
     : s === 'recent' ? z.order - x.order : bcmp(x.title, z.title));
 }
 const itemSub = (kind, b) => [b.author, b.genre, kind === 'books' && b.year ? b.year : '', b[SHELF[kind].num] ? `${b[SHELF[kind].num]}${SHELF[kind].unit ? ' ' + SHELF[kind].unit : ''}` : ''].filter(Boolean).join(' · ');
+// La portada pequeña al lado de cada libro o película (si aún no hay, un hueco del mismo tamaño)
+const bthumb = b => b.cover ? `<img class="bthumb" src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-bact="edit" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'bthumb ph' }))">` : '<span class="bthumb ph" data-bact="edit"></span>';
 function itemEditHTML(kind, b) {
   const C = SHELF[kind];
   return `<div class="editbox" data-bid="${b.id}">
     <input class="inp" type="text" data-bf="title" value="${esc(b.title)}" placeholder="Título" aria-label="Título">
     <div class="grid2"><input class="inp" type="text" data-bf="author" value="${esc(b.author)}" placeholder="${C.whoPh}" aria-label="${C.who}" list="${kind}Who"><input class="inp" type="number" inputmode="numeric" data-bf="${C.num}" value="${b[C.num] || ''}" placeholder="${C.numPh}" aria-label="${C.numLabel}"></div>
     <div class="${kind === 'books' ? 'grid2' : ''}"><input class="inp" type="text" data-bf="genre" value="${esc(b.genre)}" placeholder="${C.genrePh}" aria-label="Categoría" list="${kind}Genres">${kind === 'books' ? `<input class="inp" type="number" inputmode="numeric" data-bf="year" value="${b.year || ''}" placeholder="Año" aria-label="Año">` : ''}</div>
+    <div class="bcover">${b.cover ? `<img src="${esc(b.cover)}" alt="Portada" referrerpolicy="no-referrer">` : '<span class="bthumb ph"></span>'}<div class="bcbtns"><button type="button" class="btn small" data-bact="othercover"${coverBusy === b.id ? ' disabled' : ''}>${coverBusy === b.id ? 'Buscando…' : b.cover ? 'Buscar otra portada' : 'Buscar portada'}</button>${b.cover ? '<button type="button" class="btn ghost small" data-bact="nocover">Quitar la portada</button>' : ''}</div></div>
     <button type="button" class="btn ghost small" data-bact="lookup">✨ Buscar los datos que faltan</button>
     <div class="chips">${C.editSt.map(([v, l]) => `<button type="button" class="chip ${b.status === v ? 'on' : ''}" data-bact="status" data-v="${v}">${l}</button>`).join('')}</div>
     ${b.status === 'read' ? `<div class="stars" aria-label="Valoración">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${(b.rating || 0) >= n ? 'on' : ''}" data-bact="rate" data-v="${n}" aria-label="${n} estrellas">★</button>`).join('')}</div>` : ''}
@@ -2509,7 +2512,6 @@ function renderShelf(kind) {
     <datalist id="${kind}Who">${authors.map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="${kind}Genres">${genres.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <div class="segs">${tabs}</div>
     ${items.length && S.tab !== 'reading' ? `<div class="segs mini shelfview"><button type="button" class="seg ${shelfView(kind) === 'list' ? 'on' : ''}" data-bact="view" data-v="list">☰ Lista</button><button type="button" class="seg ${shelfView(kind) === 'covers' ? 'on' : ''}" data-bact="view" data-v="covers">▦ Portadas</button></div>` : ''}
-    ${items.length && shelfView(kind) === 'covers' && items.some(needsCover) ? `<button type="button" class="btn ghost small" data-bact="fillcovers" ${lookupRun[kind] ? 'disabled' : ''}>${lookupRun[kind] ? `🖼 Buscando… ${lookupRun[kind]}` : `🖼 Buscar las portadas que faltan (${items.filter(needsCover).length})`}</button>` : ''}
     ${items.length ? `<div class="bfilter">
       <input class="inp" type="search" data-search value="${esc(F.q)}" placeholder="🔍 Buscar por título, ${C.who.toLowerCase()} o categoría" aria-label="Buscar">
       <details class="box-card"${active ? ' open' : ''}><summary>Filtros y orden${active ? ` · ${active}` : ''}</summary>
@@ -2538,7 +2540,7 @@ function renderShelfLists(kind) {
   if (S.tab === 'reading') h = `<div class="books">${list.map(b => {
     const pct = b.pages ? Math.round(b.page / b.pages * 100) : null;
     return `<div class="book reading" data-bid="${b.id}">
-      <div class="bhead"><span><b>${esc(b.title)}</b><small>${esc(itemSub(kind, b))}${b.started ? ` · desde ${friendlyDate(b.started).toLowerCase()}` : ''}</small></span><button type="button" class="iconbtn" data-bact="edit" aria-label="Editar ${esc(b.title)}">${PENCIL}</button></div>
+      <div class="bhead">${bthumb(b)}<span><b>${esc(b.title)}</b><small>${esc(itemSub(kind, b))}${b.started ? ` · desde ${friendlyDate(b.started).toLowerCase()}` : ''}</small></span><button type="button" class="iconbtn" data-bact="edit" aria-label="Editar ${esc(b.title)}">${PENCIL}</button></div>
       ${b.pages ? `<div class="bbar"><i style="width:${pct}%"></i></div>` : ''}
       <div class="bpage"><span>Página</span><input class="inp" type="number" inputmode="numeric" data-bf="page" value="${b.page || ''}" placeholder="0" aria-label="Página por la que vas"><span>${b.pages ? `de ${b.pages} · ${pct}%` : ''}</span><button type="button" class="btn small" data-bact="plus">+10</button></div>
       <button type="button" class="btn primary small" data-bact="finish">✓ Lo he terminado</button>
@@ -2546,10 +2548,10 @@ function renderShelfLists(kind) {
   }).join('')}</div>`;
   else if (S.tab === 'want') {
     const btn = kind === 'books' ? '<button type="button" class="btn small" data-bact="start">Empezar</button>' : '<button type="button" class="btn small" data-bact="finish">✓ Vista</button>';
-    h = `<div class="books">${list.map(b => `<div data-bid="${b.id}"><div class="brow"><span data-bact="edit"><b>${esc(b.title)}</b><small>${esc(itemSub(kind, b)) || '&nbsp;'}</small></span>${btn}</div>${S.open === b.id ? itemEditHTML(kind, b) : ''}</div>`).join('')}</div>`;
+    h = `<div class="books">${list.map(b => `<div data-bid="${b.id}"><div class="brow">${bthumb(b)}<span data-bact="edit"><b>${esc(b.title)}</b><small>${esc(itemSub(kind, b)) || '&nbsp;'}</small></span>${btn}</div>${S.open === b.id ? itemEditHTML(kind, b) : ''}</div>`).join('')}</div>`;
   } else {
     const thisYear = S.items.filter(b => b.status === 'read' && (b.finished || '').startsWith(y)).length;
-    h = `${thisYear && !filtering ? `<p class="hint">${thisYear} en ${y}</p>` : ''}<div class="books">${list.map(b => `<div data-bid="${b.id}"><div class="brow"><span data-bact="edit"><b>${esc(b.title)}</b><small>${esc(itemSub(kind, b))}${b.finished ? `${itemSub(kind, b) ? ' · ' : ''}${parseISO(b.finished).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })}` : ''}</small></span>${b.rating ? `<span class="stars ro" aria-label="${b.rating} de 5">${STAR(b.rating)}</span>` : '<span></span>'}</div>${S.open === b.id ? itemEditHTML(kind, b) : ''}</div>`).join('')}</div>`;
+    h = `${thisYear && !filtering ? `<p class="hint">${thisYear} en ${y}</p>` : ''}<div class="books">${list.map(b => `<div data-bid="${b.id}"><div class="brow">${bthumb(b)}<span data-bact="edit"><b>${esc(b.title)}</b><small>${esc(itemSub(kind, b))}${b.finished ? `${itemSub(kind, b) ? ' · ' : ''}${parseISO(b.finished).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })}` : ''}</small></span>${b.rating ? `<span class="stars ro" aria-label="${b.rating} de 5">${STAR(b.rating)}</span>` : '<span></span>'}</div>${S.open === b.id ? itemEditHTML(kind, b) : ''}</div>`).join('')}</div>`;
   }
   box.innerHTML = h;
 }
@@ -2595,9 +2597,34 @@ async function wikiThumb(title, lang) {
   const p = Object.values((await r.json()).query?.pages || {})[0];
   return /^https:\/\/upload\.wikimedia\.org\//.test(p?.thumbnail?.source || '') ? p.thumbnail.source : '';
 }
-// Portadas que faltan (para lo que ya tenías apuntado)
+// Todas las portadas que encuentro para un libro o una película (para poder elegir otra)
+async function coverOptions(kind, b) {
+  if (kind === 'books') {
+    const q = new URLSearchParams({ q: `${b.title} ${b.author || ''}`.trim(), fields: 'cover_i,edition_count', limit: '15' });
+    const r = await fetch('https://openlibrary.org/search.json?' + q); if (!r.ok) throw new Error('openlibrary ' + r.status);
+    return [...new Set(((await r.json()).docs || []).map(d => d.cover_i).filter(Boolean))].map(id => `https://covers.openlibrary.org/b/id/${id}-M.jpg`);
+  }
+  const out = [], f = await findMovie(b).catch(() => ({})); if (f.cover) out.push(f.cover);
+  for (const [lang, t] of [['es', b.title], ['en', b.title], ['es', `${b.title} (película)`], ['en', `${b.title} (film)`]]) { const u = await wikiThumb(t, lang).catch(() => ''); if (u) out.push(u); }
+  return [...new Set(out)];
+}
+let coverBusy = null;
+const coverSeen = {};
+async function otherCover(kind, b) {
+  coverBusy = b.id; renderShelf(kind);
+  try {
+    const opts = await coverOptions(kind, b), seen = coverSeen[b.id] ||= new Set(b.cover ? [b.cover] : []);
+    let next = opts.find(u => !seen.has(u));
+    if (!next && opts.length) { seen.clear(); if (b.cover) seen.add(b.cover); next = opts.find(u => u !== b.cover); }
+    const cur = shelf[kind].items.find(x => x.id === b.id) || b;
+    if (next) { seen.add(next); saveItem(kind, { ...cur, cover: next, cl: true }); showToast(opts.length > 1 ? `Portada ${[...opts].indexOf(next) + 1} de ${opts.length}` : 'Solo he encontrado esta portada'); }
+    else showToast(b.cover ? 'No he encontrado otra portada' : 'No he encontrado ninguna portada');
+  } catch (e) { logError(e.message, 'portadas'); showToast('No se pudo buscar ahora (¿sin conexión?)'); }
+  coverBusy = null; if (!$(SHELF[kind].sheet).hidden) renderShelf(kind);
+}
+// Portadas que faltan: se buscan solas al abrir Libros o Películas
 const needsCover = b => !b.cover && !b.cl;
-async function fillCovers(kind) {
+async function fillCovers(kind, quiet = false) {
   if (lookupRun[kind]) return;
   const list = shelf[kind].items.filter(needsCover); let n = 0, got = 0, fails = 0;
   for (const b of list) {
@@ -2607,8 +2634,10 @@ async function fillCovers(kind) {
     await new Promise(r => setTimeout(r, 300));
   }
   lookupRun[kind] = ''; if (!$(SHELF[kind].sheet).hidden) renderShelf(kind);
-  showToast(fails > 4 ? 'No se pudo buscar ahora (¿sin conexión?). Prueba más tarde.' : `Portadas encontradas: ${got} de ${n}`);
+  if (!quiet) showToast(fails > 4 ? 'No se pudo buscar ahora (¿sin conexión?). Prueba más tarde.' : `Portadas encontradas: ${got} de ${n}`);
+  else if (got) showToast(`${got === 1 ? 'He puesto 1 portada' : `He puesto ${got} portadas`}`);
 }
+const autoCovers = kind => { if (navigator.onLine !== false && shelf[kind].items.some(needsCover)) fillCovers(kind, true); };
 // Rellena solo lo que está vacío; devuelve qué ha completado
 async function lookupItem(kind, b) {
   const found = await (kind === 'books' ? findBook(b) : findMovie(b));
@@ -2654,6 +2683,7 @@ for (const kind in SHELF) {
     if (act === 'canceladd') { S.adding = false; renderShelf(kind); return; }
     if (act === 'fillall') { fillAll(kind); return; }
     if (act === 'fillcovers') { fillCovers(kind); return; }
+    if (act === 'othercover' || act === 'nocover') { const b = S.items.find(x => x.id === el.closest('[data-bid]')?.dataset.bid); if (!b) return; if (act === 'nocover') { saveItem(kind, { ...b, cover: '', cl: true }); renderShelf(kind); } else otherCover(kind, b); return; }
     if (act === 'view') { lsSet('shelf-view-' + kind, el.dataset.v); S.open = null; renderShelf(kind); return; }
     if (act === 'addst') { S.addSt = el.dataset.v; body.querySelectorAll('[data-bact=addst]').forEach(c => c.classList.toggle('on', c === el)); return; }
     const b = S.items.find(x => x.id === el.closest('[data-bid]')?.dataset.bid); if (!b) return;
@@ -2679,7 +2709,7 @@ for (const kind in SHELF) {
     saveItem(kind, item);
     S.adding = false; S.tab = st; renderShelf(kind);
     // Lo que no has rellenado lo busco
-    if (needsLookup(kind, item)) lookupItem(kind, item).then(got => { if (got.length) showToast(`“${title}”: completado ${got.join(', ')}`); if (!$(C.sheet).hidden) renderShelf(kind); }).catch(() => {});
+    if (needsLookup(kind, item) || !item.cover) lookupItem(kind, item).then(got => { if (got.length) showToast(`“${title}”: completado ${got.join(', ')}`); if (!$(C.sheet).hidden) renderShelf(kind); }).catch(() => {});
   });
 }
 
@@ -4201,7 +4231,7 @@ function openLink(k, id) {
   if (k === 'note') { if (noteDraft && $('#noteSheet').classList.contains('show')) saveNote(); openNoteSafe(id); }
   else if (k === 'task') openDetails(id);
   else if (k === 'proj') { closeSheets(); if (query) { query = ''; $('#searchInput').value = ''; $('#searchBar').hidden = true; } view = 'sinfecha'; listSel = 'p:' + id; $('#scroller').scrollTop = 0; render(); }
-  else { const S = shelf[k], b = S.items.find(x => x.id === id); if (!b) return; S.tab = b.status; S.open = id; S.adding = false; renderShelf(k); openSheet(SHELF[k].sheet); }
+  else { const S = shelf[k], b = S.items.find(x => x.id === id); if (!b) return; S.tab = b.status; S.open = id; S.adding = false; renderShelf(k); openSheet(SHELF[k].sheet); autoCovers(k); }
 }
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-golink]'); if (g) { e.stopPropagation(); openLink(g.dataset.golink, g.dataset.id); return; }
@@ -5137,7 +5167,7 @@ $('#list').addEventListener('click', e => {
   else if (act === 'hoysave') { hoyEdit = false; $('#scroller').scrollTop = 0; render(); }
   else if (act === 'pmonth') { progYM = el.dataset.ym; selectedDay = null; const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'pyear') { const ym = progYM || todayISO().slice(0, 7), y = Number(ym.slice(0, 4)) + Number(el.dataset.d), now = todayISO().slice(0, 7); progYM = `${y}-12` > now && y === Number(now.slice(0, 4)) ? now : `${y}-${y < Number(now.slice(0, 4)) ? '12' : ym.slice(5)}`; selectedDay = null; render(); }
-  else if (act === 'shelf') { const k = el.dataset.k; shelf[k].open = null; shelf[k].adding = false; renderShelf(k); openSheet(SHELF[k].sheet); }
+  else if (act === 'shelf') { const k = el.dataset.k; shelf[k].open = null; shelf[k].adding = false; renderShelf(k); openSheet(SHELF[k].sheet); autoCovers(k); }
   else if (act === 'xtog') { const k = 'hoy-' + el.dataset.k; lsSet(k, lsGet(k) === '1' ? '0' : '1'); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'unfilter') { activeFilter = null; render(); }
   else if (act === 'mood') setMood(el.dataset.k, Number(el.dataset.v));

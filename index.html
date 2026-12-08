@@ -175,7 +175,7 @@
     padding: 6px max(8px, var(--safe-r)) calc(6px + var(--safe-b)) max(8px, var(--safe-l));
     background: var(--bar); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
     border-top: 1px solid var(--border); display: flex; justify-content: center; }
-  nav.tabbar .tabs { display: grid; grid-template-columns: repeat(6, 1fr); width: 100%; max-width: 560px; }
+  nav.tabbar .tabs { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; max-width: 560px; }
   nav.tabbar button { border: 0; background: transparent; display: grid; justify-items: center; gap: 2px; padding: 4px 0; color: var(--muted); font-size: 11px; font-weight: 700; position: relative; }
   nav.tabbar svg { width: 24px; height: 24px; }
   nav.tabbar button[aria-selected="true"] { color: var(--accent); }
@@ -774,14 +774,14 @@
   .books { display: grid; gap: 8px; }
   .book { background: var(--sunken); border-radius: 14px; padding: 12px; display: grid; gap: 8px; }
   .book.reading { background: var(--accent-soft); }
-  .bhead { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; }
+  .bhead { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; }
   .bhead b { display: block; font-size: 16px; line-height: 1.3; }
   .bhead small { color: var(--muted); font-size: 13px; }
   .bbar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 18%, var(--surface)); overflow: hidden; }
   .bbar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
   .bpage { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
   .bpage .inp { min-height: 38px; padding: 6px 10px; max-width: 6em; justify-self: start; }
-  .brow { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; background: var(--sunken); border-radius: 12px; padding: 8px 8px 8px 12px; }
+  .brow { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; background: var(--sunken); border-radius: 12px; padding: 8px 8px 8px 12px; }
   .brow > span { min-width: 0; } .brow b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .brow small { color: var(--muted); font-size: 12px; }
   .stars { display: inline-flex; gap: 2px; }
   .stars button { font-size: 20px; line-height: 1; padding: 4px 2px; color: var(--border); }
@@ -1068,6 +1068,12 @@
   body.drawing { overflow: hidden; }
   /* Libros y películas: portadas */
   .shelfview { margin: 6px 0 2px; align-self: start; width: max-content; }
+  .bthumb { width: 40px; aspect-ratio: 2 / 3; border-radius: 5px; object-fit: cover; display: block; box-shadow: 0 1px 4px rgba(0,0,0,.18); cursor: pointer; }
+  .bthumb.ph { background: linear-gradient(160deg, var(--accent-soft), var(--border)); box-shadow: none; }
+  .bhead .bthumb { width: 52px; }
+  .bcover { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+  .bcover img, .bcover .bthumb { width: 84px; aspect-ratio: 2 / 3; border-radius: 8px; object-fit: cover; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+  .bcbtns { display: grid; gap: 6px; justify-items: start; }
   .covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 10px; }
   .cov { position: relative; display: grid; gap: 3px; text-align: left; border: 0; background: none; padding: 0; font: inherit; color: inherit; }
   .cov img, .cov .cph { aspect-ratio: 2 / 3; width: 100%; border-radius: 8px; object-fit: cover; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
