@@ -566,6 +566,8 @@
   .cg-cnt { justify-self: center; min-width: 24px; height: 22px; padding: 0 6px; border: 0; border-radius: 11px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
   .cchip { text-align: left; font-size: 12px; padding: 3px 6px; border-radius: 6px; background: color-mix(in srgb, var(--c) 18%, var(--surface)); border-left: 3px solid var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cchip.done, .cblk.done { opacity: .45; text-decoration: line-through; }
+  .cchip.cgrp { font-weight: 700; } .cchip.cgrp b { font-weight: 800; color: var(--c); } .cchip.cgrp.open { background: color-mix(in srgb, var(--c) 30%, var(--surface)); }
+  .cchip.cpart { margin-left: 6px; }
   .cchip.ghost, .cblk.ghost { border-style: dashed; opacity: .75; }
   .cg-body { position: relative; margin-top: 14px; }
   .cg-cols { position: absolute; left: 3em; right: 0; top: 0; bottom: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }

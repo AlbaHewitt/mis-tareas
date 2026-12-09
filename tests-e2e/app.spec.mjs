@@ -545,3 +545,20 @@ test('en la Semana, lo que no tiene hora va plegado detrás de un botón y la ta
   await page.locator('.cg-tog').click();
   await expect(page.locator('.cg-all .cchip')).toHaveCount(0);
 });
+
+test('en Sin hora, las partes de una misma tarea ese día van juntas y se despliegan', async ({ page }) => {
+  const d = await isoOf(page, 0);
+  await page.evaluate(d => { localStorage.setItem('cal-mode', 'semana'); localStorage.setItem('cal-allday', '1'); localStorage.setItem('mis-tareas-v1', JSON.stringify([
+    { id: 'P', title: 'Cálculo', date: '', done: false, created: 1 },
+    { id: 'a', title: 'Tema 1', parentId: 'P', date: d, done: false, created: 2 }, { id: 'b', title: 'Tema 2', parentId: 'P', date: d, done: false, created: 3 },
+    { id: 'c', title: 'Comprar pan', date: d, done: false, created: 4 }])); }, d);
+  await page.reload();
+  await tab(page, 'semana').click();
+  const col = page.locator(`.cg-allcol[data-d="${d}"]`);
+  await expect(col.locator('.cchip')).toHaveCount(2);
+  await expect(col.locator('.cgrp')).toContainText('2 Cálculo');
+  await col.locator('.cgrp').click();
+  await expect(col.locator('.cpart')).toHaveText(['Tema 1', 'Tema 2']);
+  await col.locator('.cgrp').click();
+  await expect(col.locator('.cpart')).toHaveCount(0);
+});
