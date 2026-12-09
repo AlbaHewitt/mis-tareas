@@ -75,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '51';
+document.documentElement.dataset.v = '52';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -2848,7 +2848,10 @@ function calGridHTML(byCat, days) {
   const startH = Math.min(7, ...all.map(i => Math.floor(i.s / 60))), endH = Math.min(24, Math.max(23, ...all.map(i => Math.ceil(i.e / 60))));
   const top = m => (m - startH * 60) / 60 * PX, H = (endH - startH) * PX, multi = days.length > 1, compact = days.length > 3;
   const head = multi ? `<div class="cg-head"><span></span>${days.map(d => { const x = parseISO(d); return `<button class="cg-day${d === today ? ' today' : ''}" data-act="calgo" data-d="${d}"><span>${DAY_LETTER[x.getDay()]}</span><b>${x.getDate()}</b>${wxTxt(wxOf(d), compact)}</button>`; }).join('')}</div>` : '';
-  const allDay = `<div class="cg-all"><span class="cg-lbl">Sin hora</span>${data.map((x, k) => `<div class="cg-allcol" data-d="${days[k]}">${x.allDay.map(i => `<button class="cchip${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}" style="--c:${i.color}" data-act="details" data-id="${i.id}"${i.ghost ? '' : ` data-cdrag="${i.id}" data-allday="1"`}>${i.flag ? '🚩 ' : ''}${esc(i.title)}${!multi && i.sub ? ` · <small>${esc(i.sub)}</small>` : ''}</button>`).join('')}</div>`).join('')}</div>`;
+  // En la semana, lo que no tiene hora va plegado (cada día dice cuántas) para que se vea la tabla de horas; se despliega con un botón
+  const nAll = data.reduce((n, x) => n + x.allDay.length, 0), allOpen = !multi || lsGet('cal-allday') === '1';
+  const lbl = multi && nAll ? `<button class="cg-lbl cg-tog${allOpen ? ' open' : ''}" data-act="calall" aria-expanded="${allOpen}" aria-label="${allOpen ? 'Ocultar' : 'Ver'} las ${nAll} tareas sin hora">Sin hora<b>${nAll}</b></button>` : '<span class="cg-lbl">Sin hora</span>';
+  const allDay = `<div class="cg-all${allOpen ? '' : ' shut'}">${lbl}${data.map((x, k) => `<div class="cg-allcol" data-d="${days[k]}">${!allOpen ? (x.allDay.length ? `<button class="cg-cnt" data-act="calall" aria-label="${x.allDay.length} sin hora">${x.allDay.length}</button>` : '') : x.allDay.map(i => `<button class="cchip${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}" style="--c:${i.color}" data-act="details" data-id="${i.id}"${i.ghost ? '' : ` data-cdrag="${i.id}" data-allday="1"`}>${i.flag ? '🚩 ' : ''}${esc(i.title)}${!multi && i.sub ? ` · <small>${esc(i.sub)}</small>` : ''}</button>`).join('')}</div>`).join('')}</div>`;
   let hours = ''; for (let h = startH; h <= endH; h++) hours += `<div class="tl2h" style="top:${(h - startH) * PX}px"><span>${pad(h % 24)}:00</span></div>`;
   const cols = days.map((d, k) => { const t = data[k].timed, nl = laneIt(t);
     return `<div class="cg-col${d === today ? ' today' : ''}" data-d="${d}" data-sh="${startH}">${d === today && now >= startH * 60 && now <= endH * 60 ? `<div class="tl2now" style="top:${top(now)}px;left:0"></div>` : ''}${t.map(i => calBlock(i, top, nl, compact)).join('')}</div>`; }).join('');
@@ -5315,6 +5318,7 @@ $('#list').addEventListener('click', e => {
   else if (act === 'habdone') { try { localStorage.setItem('hab-done', localStorage.getItem('hab-done') === '1' ? '0' : '1'); } catch {} render(); }
   else if (act === 'calmode') { calMode = el.dataset.m; try { localStorage.setItem('cal-mode', calMode); } catch {} if (calMode === 'mes') syncMonth(); render(); }
   else if (act === 'caltoday') { calSel = null; monthOffset = 0; render(); }
+  else if (act === 'calall') { lsSet('cal-allday', lsGet('cal-allday') === '1' ? '0' : '1'); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'calprev' || act === 'calnext') calNav(act === 'calnext' ? 1 : -1);
   else if (act === 'calgo') { calSel = el.dataset.d; calMode = 'dia'; syncMonth(); $('#scroller').scrollTop = 0; render(); }
   else if (act === 'calmonth') { calSel = el.dataset.d; calMode = 'mes'; syncMonth(); $('#scroller').scrollTop = 0; render(); }

@@ -529,3 +529,19 @@ test('cada parte de una tarea grande tiene sus botones: editarla (fecha…) y bo
   await page.locator('#ctxBody [data-ctx="del"]').click();
   await expect.poll(async () => (await saved(page)).some(t => t.id === 'L3')).toBe(false);
 });
+
+test('en la Semana, lo que no tiene hora va plegado detrás de un botón y la tabla de horas se ve arriba', async ({ page }) => {
+  const d = await isoOf(page, 0);
+  await page.evaluate(d => { localStorage.setItem('cal-mode', 'semana'); localStorage.setItem('mis-tareas-v1', JSON.stringify([
+    { id: 'a', title: 'Estudiar tema 1', date: d, done: false, created: 1 }, { id: 'b', title: 'Estudiar tema 2', date: d, done: false, created: 2 }])); }, d);
+  await page.reload();
+  await tab(page, 'semana').click();
+  await expect(page.locator('.cg-all .cchip')).toHaveCount(0);
+  await expect(page.locator(`.cg-allcol[data-d="${d}"] .cg-cnt`)).toHaveText('2');
+  await page.locator('.cg-tog').click();
+  await expect(page.locator('.cg-all .cchip')).toHaveCount(2);
+  await page.reload(); await tab(page, 'semana').click();
+  await expect(page.locator('.cg-all .cchip')).toHaveCount(2); // se acuerda
+  await page.locator('.cg-tog').click();
+  await expect(page.locator('.cg-all .cchip')).toHaveCount(0);
+});
