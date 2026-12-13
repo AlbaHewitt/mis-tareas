@@ -562,3 +562,19 @@ test('en Sin hora, las partes de una misma tarea ese día van juntas y se despli
   await col.locator('.cgrp').click();
   await expect(col.locator('.cpart')).toHaveCount(0);
 });
+
+test('al cambiar el plan de estudio, las partes ya hechas pasan a la asignatura nueva', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('mis-tareas-v1', JSON.stringify([
+    { id: 'P', title: 'Cálculo III', cat: 'estudio', date: '', done: false, created: 1 },
+    { id: 'h', title: 'Tema 1 hecho', parentId: 'P', cat: 'estudio', date: '2026-12-05', done: true, doneAt: 1, created: 2 },
+    { id: 'q', title: 'Tema 2 pendiente', parentId: 'P', cat: 'estudio', date: '2026-12-06', done: false, created: 3 }])));
+  await page.reload();
+  await page.evaluate(() => document.querySelector('#openIO').click());
+  await page.locator('#ioFile').setInputFiles({ name: 'plan.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿Título;Parte de;Fecha;Categoría\nCálculo III;;;Estudio\nTema 3;Cálculo III;2030-01-07;Estudio\n') });
+  await page.locator('[data-io-replace]').check();
+  await page.locator('[data-io="doimport"]').click();
+  const l = await saved(page), par = l.find(t => t.title === 'Cálculo III');
+  expect(l.map(t => t.title).sort()).toEqual(['Cálculo III', 'Tema 1 hecho', 'Tema 3']);
+  expect(par.id).not.toBe('P');
+  expect(l.find(t => t.id === 'h').parentId).toBe(par.id);
+});

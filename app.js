@@ -75,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '53';
+document.documentElement.dataset.v = '54';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -4802,7 +4802,7 @@ function renderIO() {
   const L = P ? ioList() : [], skipped = P ? P.skipped + P.list.length - L.length : 0;
   $('#ioBody').innerHTML = P ? `<div class="box-card"><h4>${esc(P.label)}</h4><p class="hint">${L.length} ${L.length === 1 ? 'tarea' : 'tareas'}${skipped ? ` · ${skipped} ya las tenías` : ''}</p>
       <div class="sublist">${L.slice(0, 8).map(t => `<div class="revrow"><div class="n">${esc(t.title)}</div><div class="m">${t.date ? friendlyDate(t.date) + (t.time ? ' · ' + t.time : '') : 'sin fecha'}${t.repeat ? ' · ↻' : ''}${t.done ? ' · hecha' : ''}</div></div>`).join('')}${L.length > 8 ? `<p class="hint">y ${L.length - 8} más…</p>` : ''}</div>
-      ${P.replace ? `<label class="chk ioreplace"><input type="checkbox" data-io-replace ${P.replaceOn ? 'checked' : ''}><span>Quitar antes tus ${P.replace.list.length} ${P.replace.list.length === 1 ? 'tarea pendiente' : 'tareas pendientes'} de ${esc(catOf(P.replace.cat).name)} <small>(van a la papelera)</small></span></label>
+      ${P.replace ? `<label class="chk ioreplace"><input type="checkbox" data-io-replace ${P.replaceOn ? 'checked' : ''}><span>Quitar antes tus ${P.replace.list.length} ${P.replace.list.length === 1 ? 'tarea pendiente' : 'tareas pendientes'} de ${esc(catOf(P.replace.cat).name)} <small>(van a la papelera; las partes ya hechas se quedan)</small></span></label>
         ${P.replaceOn ? `<div class="sublist">${P.replace.list.slice(0, 5).map(t => `<div class="revrow"><div class="n">${esc(t.title)}</div><div class="m">${t.date ? friendlyDate(t.date) : 'sin fecha'}</div></div>`).join('')}${P.replace.list.length > 5 ? `<p class="hint">y ${P.replace.list.length - 5} más…</p>` : ''}</div>` : ''}` : ''}
       <div class="grid2"><button type="button" class="btn" data-io="cancel">Cancelar</button><button type="button" class="btn primary" data-io="doimport"${ioList().length ? '' : ' disabled'}>${P.replaceOn ? 'Cambiar por' : 'Importar'} ${ioList().length}</button></div></div>`
     : `<h4>Traer</h4>
@@ -4891,15 +4891,20 @@ function prepareImport(label, raw) {
 const ioList = () => { const l = (ioPending?.list || []).filter(t => ioPending.replaceOn || !t._dup), ids = new Set(l.map(t => t.id)); return l.filter(t => !t.parentId || ids.has(t.parentId)); };
 function doImport() {
   const l = ioList().map(({ _dup, ...t }) => t); if (!l.length) return;
-  let snaps = null, tid = null;
+  let snaps = null, tid = null; const moved = [];
   if (ioPending.replaceOn && ioPending.replace) {
+    // Las partes ya hechas no se pierden: pasan a la tarea nueva del mismo nombre (si la hay)
+    const twin = t => l.find(n => !n.parentId && fold(n.title) === fold(t.title));
+    ioPending.replace.list.forEach(p => { const np = twin(p); if (!np) return;
+      children(p.id).filter(c => c.done).forEach((c, i) => { moved.push([c, c.parentId, c.order]); c.parentId = np.id; c.order = -1000 + i; }); });
+    if (moved.length) store.putMany(moved.map(m => m[0])).catch(writeFailed);
     const gone = ioPending.replace.list.flatMap(t => [t, ...children(t.id)]).filter((t, i, a) => a.indexOf(t) === i && tasks.includes(t));
     tasks = tasks.filter(x => !gone.includes(x)); gone.forEach(g => store.remove(g.id).catch(writeFailed));
     snaps = snapshot(gone); tid = toTrash('task', `${ioPending.replace.list.length} de ${catOf(ioPending.replace.cat).name} (cambiadas al importar)`, snaps);
   }
   tasks.push(...l); store.putMany(l).catch(writeFailed);
   const ids = new Set(l.map(t => t.id)); ioPending = null; closeSheets(); render();
-  showToast(`${l.length} ${l.length === 1 ? 'tarea importada' : 'tareas importadas'}${snaps ? ` · ${snaps.length} a la papelera` : ''}`, () => { tasks = tasks.filter(t => !ids.has(t.id)); ids.forEach(id => store.remove(id).catch(writeFailed)); if (snaps) { restore(snaps); dropRow('trash', tid); } });
+  showToast(`${l.length} ${l.length === 1 ? 'tarea importada' : 'tareas importadas'}${snaps ? ` · ${snaps.length} a la papelera` : ''}`, () => { tasks = tasks.filter(t => !ids.has(t.id)); ids.forEach(id => store.remove(id).catch(writeFailed)); if (snaps) { restore(snaps); dropRow('trash', tid); } if (moved.length) { moved.forEach(([c, pid, o]) => { c.parentId = pid; c.order = o; }); store.putMany(moved.map(m => m[0])).catch(writeFailed); render(); } });
 }
 // --- CSV para Excel ---
 function exportCSV(kind) {
