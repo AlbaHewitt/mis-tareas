@@ -1,6 +1,7 @@
 // Pruebas de pantallas: usan la app como una persona, en un navegador como el del iPhone.
 // La app arranca vacía y sin cuenta ("solo en este dispositivo"); cada prueba empieza de cero.
 import { test, expect } from '@playwright/test';
+import { findOverlaps } from './solapes.mjs';
 
 const tab = (page, view) => page.locator(`#tabs button[data-view="${view}"]`);
 // Escribe una tarea en el formulario rápido y la guarda con Intro
@@ -577,4 +578,43 @@ test('al cambiar el plan de estudio, las partes ya hechas pasan a la asignatura 
   expect(l.map(t => t.title).sort()).toEqual(['Cálculo III', 'Tema 1 hecho', 'Tema 3']);
   expect(par.id).not.toBe('P');
   expect(l.find(t => t.id === 'h').parentId).toBe(par.id);
+});
+
+test('en el móvil no hay textos ni botones que se pisen, en ninguna pantalla', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  await page.evaluate(([t0, tm1, t3]) => {
+    const L = [
+      { id: 'a', title: 'Llamar a la secretaría de la facultad para preguntar por la convalidación', date: t0, time: '09:30', endTime: '10:00', flag: true, tags: ['uni'], notes: 'algo', done: false, created: 1 },
+      { id: 'b', title: 'Reunión del grupo de prácticas en la biblioteca', date: t0, time: '17:00', endTime: '18:30', kind: 'evento', done: false, created: 2 },
+      { id: 'c', title: 'Comprar pan', date: t0, done: false, created: 3 },
+      { id: 'd', title: 'Atrasada con un título bastante largo', date: tm1, done: false, created: 4 },
+      { id: 'e', title: 'Examen', date: t3, time: '10:00', endTime: '12:00', kind: 'evento', done: false, created: 5 },
+      { id: 'P', title: 'Cálculo III', cat: 'estudio', date: '', notes: 'Examen el 8 de enero', done: false, created: 6 }];
+    for (let k = 0; k < 14; k++) L.push({ id: 'p' + k, title: `Tema ${k + 1}: integrales dobles y cambio de variable (1/2)`, parentId: 'P', order: k, cat: 'estudio', date: k < 9 ? t0 : t3, minutes: 60, done: false, created: 10 + k });
+    localStorage.setItem('mis-tareas-v1', JSON.stringify(L));
+    localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'h1', name: 'Leer 20 minutos antes de dormir sin el móvil', freq: 'daily', log: {}, created: 1 }, { id: 'h2', name: 'Llamar a la abuela', freq: 'monthly', target: 2, mdays: [1, 15], log: {}, created: 2 }]));
+  }, [iso(0), iso(-1), iso(3)]);
+  await page.reload();
+  const found = {};
+  const check = async (label, scope) => { await page.waitForTimeout(300); const o = await findOverlaps(page, scope); if (o.length) found[label] = o; };
+  const go = v => page.evaluate(v => document.querySelector(`#tabs button[data-view="${v}"]`).click(), v);
+  const act = sel => page.evaluate(sel => document.querySelector(sel)?.click(), sel);
+  await go('hoy'); await check('Hoy');
+  await act('[data-act="xtog"]'); await act('button[data-act="gopen"]'); await check('Hoy desplegado');
+  await act('[data-act="hoyedit"]'); await check('Editar hoy'); await act('[data-act="hoyedit"]');
+  await go('semana'); await act('[data-act="calmode"][data-m="semana"]'); await check('Semana');
+  await act('.cg-tog'); await act('.cgrp'); await check('Semana, sin hora abierto');
+  await act('[data-act="calmode"][data-m="mes"]'); await check('Mes');
+  await act('[data-act="calday"]'); await check('Día');
+  await go('habitos'); await check('Hábitos');
+  await go('sinfecha'); await check('Listas');
+  await go('hechas'); await check('Progreso');
+  await go('sinfecha'); await act('[data-act="lsel"][data-k="sinfecha"]');
+  await page.evaluate(() => [...document.querySelectorAll('li.task')].find(l => l.textContent.includes('Cálculo III'))?.querySelector('[data-act="details"]')?.click());
+  await expect(page.locator('#detailSheet')).toHaveClass(/show/); await check('Detalle con partes', '#detailSheet');
+  await act('#scrim'); await expect(page.locator('#detailSheet')).not.toHaveClass(/show/);
+  await act('#fab'); await expect(page.locator('#taskSheet')).toHaveClass(/show/); await act('#quickRow [data-q="more"]'); await check('Nueva tarea', '#taskSheet');
+  expect(found).toEqual({});
 });

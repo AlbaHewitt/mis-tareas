@@ -454,7 +454,8 @@
   .mcell.late span:first-child { color: var(--danger); font-weight: 700; }
   .mdots { display: flex; gap: 2px; align-self: end; }
   .mdots i { width: 6px; height: 6px; border-radius: 50%; }
-  .mcell em { position: absolute; top: 2px; right: 4px; font-size: 9px; font-style: normal; color: var(--muted); }
+  .mcell em { font-size: 9px; line-height: 6px; font-style: normal; color: var(--muted); margin-left: 1px; }
+  .mdots { align-items: center; }
   /* Matriz */
   .matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .mq { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px; display: grid; gap: 6px; align-content: start; min-width: 0; }
@@ -530,6 +531,12 @@
   .tl2i b { font-size: 14px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   .tl2i.now { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .tl2i.done { opacity: .38; }
+  /* Lo que dura poco: una sola línea, centrada, sin que nada se monte */
+  .tl2i.short { align-items: center; padding-top: 0; padding-bottom: 0; }
+  .tl2i.short .dot, .tl2i.short .ck { margin-top: 0; }
+  .tl2i.short .ck { transform: scale(.8); }
+  .tl2i.short b { -webkit-line-clamp: 1; }
+  .tl2i.short small, .tl2i.short .tlt { display: none; }
   .tl2i.done b { text-decoration: line-through; }
   .tl2i.late { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, var(--surface)); }
   .tl2i.late b { color: var(--danger); }
@@ -576,6 +583,9 @@
   .cblk { position: absolute; z-index: 1; text-align: left; overflow: hidden; border-radius: 6px; padding: 2px 5px; background: color-mix(in srgb, var(--c) 20%, var(--surface)); border-left: 3px solid var(--c); font-size: 12px; line-height: 1.2; display: flex; flex-direction: column; gap: 1px; cursor: pointer; }
   .cblk b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
   .cblk small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cblk.short { justify-content: center; padding-top: 0; padding-bottom: 0; }
+  .cblk.short b { white-space: nowrap; }
+  .cblk.short small, .cblk.short .cres::after { display: none; }
   .cgrid.week .cblk { padding: 1px 3px; font-size: 11px; }
   .cblk[data-cdrag] { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .cblk.dragging { z-index: 5; box-shadow: 0 6px 18px rgba(0,0,0,.25); opacity: .95; touch-action: none; }
@@ -759,6 +769,7 @@
   .dparts { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
   .dparts li { display: flex; gap: 10px; align-items: center; background: var(--sunken); border-radius: 12px; padding: 8px 10px; }
   .dparts li > span { flex: 1; min-width: 0; }
+  .dparts li > span.tacts { flex: none; }
   .dparts li.me { box-shadow: inset 0 0 0 2px var(--c); }
   .dparts small { display: block; color: var(--muted); font-size: 12px; }
   .dparts .check { flex: none; }
@@ -892,10 +903,13 @@
   .tl2.editing .tl2i.drag { border-style: dashed; border-color: var(--accent); }
   .tl2i.dragging { z-index: 5; box-shadow: 0 8px 24px rgba(0,0,0,.18); border-style: solid !important; }
   .tl2i .tlt { width: 100%; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; padding-left: 16px; }
+  .tl2.editing .tl2i.short { flex-wrap: nowrap; align-content: center; padding-right: 36px; }
+  .tl2.editing .tl2i.short > b { min-width: 0; }
   .tl2i .hdl { position: absolute; left: 0; right: 0; height: 14px; z-index: 2; cursor: ns-resize; }
   .tl2i .hdl.t { top: -2px; } .tl2i .hdl.b { bottom: -2px; }
   .tl2i .hdl::after { content: ""; position: absolute; left: 50%; width: 28px; height: 4px; margin-left: -14px; border-radius: 2px; background: var(--accent); opacity: .7; }
   .tl2i .hdl.t::after { top: 3px; } .tl2i .hdl.b::after { bottom: 3px; }
+  .tl2i.short .hdl::after { left: auto; right: 10px; width: 18px; height: 3px; margin-left: 0; }
   .tl2.drop { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 8px; }
   .xchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
   .xchip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px dashed var(--accent); border-radius: 999px; background: var(--surface); font-size: 14px; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; cursor: grab; }

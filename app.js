@@ -75,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '54';
+document.documentElement.dataset.v = '55';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -2839,7 +2839,7 @@ function calDayItems(byCat, d) {
 }
 const laneIt = items => { const lanes = []; items.forEach(i => { let l = lanes.findIndex(end => end <= i.s); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = i.e; i.lane = l; }); return Math.max(1, lanes.length); };
 const calBlock = (i, top, nl, compact) => { const drag = !i.ghost && !i.routine && !i.habit;
-  return `<button class="cblk${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}" style="top:${top(i.s)}px;height:${Math.max(18, (i.e - i.s) / 60 * calPX - 2)}px;left:calc(100% * ${i.lane / nl} + 2px);width:calc(100% / ${nl} - 5px);--c:${i.color}" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}"${drag ? ` data-cdrag="${i.id}" data-s="${i.s}" data-e="${i.e}"` : ''}>
+  return `<button class="cblk${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}${(i.e - i.s) / 60 * calPX < 34 ? ' short' : ''}" style="top:${top(i.s)}px;height:${Math.max(18, (i.e - i.s) / 60 * calPX - 2)}px;left:calc(100% * ${i.lane / nl} + 2px);width:calc(100% / ${nl} - 5px);--c:${i.color}" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}"${drag ? ` data-cdrag="${i.id}" data-s="${i.s}" data-e="${i.e}"` : ''}>
   ${drag ? '<i class="cres t" data-ch="t"></i>' : ''}<b>${i.flag ? '🚩 ' : ''}${esc(i.title)}</b>${!compact && i.sub ? `<small>${esc(i.sub)}</small>` : ''}<small class="ctime">${hhmm(i.s)}${!compact && i.loc ? ' · 📍 ' + esc(i.loc) : ''}</small>${drag ? '<i class="cres b" data-ch="b"></i>' : ''}</button>`; };
 const wxTxt = (w, short) => w ? `<small class="wx" title="${w.max}° / ${w.min}°">${w.i}${short ? '' : ` ${w.max}°<span>/${w.min}°</span>`}</small>` : '';
 // Sin hora: las partes de una misma tarea ese día van juntas en una que se despliega
@@ -3088,8 +3088,8 @@ function monthCalHTML(byCat) {
   for (let i = 0; i < lead; i++) cellL.push('<span></span>');
   for (let day = 1; day <= n; day++) {
     const d = `${ym}-${pad(day)}`, list = dayTasks(d), late = list.some(t => !t.done && d < today), w = wxOf(d);
-    const dots = [...new Set(list.map(t => catOf(t.cat).color))].slice(0, 4).map(c => `<i style="background:${colorVar(c)}"></i>`).join('');
-    cellL.push(`<button class="mcell ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''} ${late ? 'late' : ''}" data-act="calday" data-d="${d}"><span>${day}</span>${w ? `<span class="mwx">${w.i}</span>` : ''}<span class="mdots">${dots}</span>${list.length > 4 ? `<em>${list.length}</em>` : ''}</button>`);
+    const dots = [...new Set(list.map(t => catOf(t.cat).color))].slice(0, list.length > 4 ? 3 : 4).map(c => `<i style="background:${colorVar(c)}"></i>`).join('');
+    cellL.push(`<button class="mcell ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''} ${late ? 'late' : ''}" data-act="calday" data-d="${d}"><span>${day}</span>${w ? `<span class="mwx">${w.i}</span>` : ''}<span class="mdots">${dots}${list.length > 4 ? `<em>${list.length}</em>` : ''}</span></button>`);
   }
   let cells = '';
   for (let i = 0; i < cellL.length; i += 7) cells += (wk ? `<i class="wn">${isoWeek(addDays(from, i - lead))}</i>` : '') + cellL.slice(i, i + 7).join('');
@@ -3355,10 +3355,10 @@ function timelineHTML(items, now, edit) {
     const pos = `top:${top(i.s) + 1}px;height:${h}px;left:calc(3.4em + (100% - 3.4em) * ${i.lane / nl});width:calc((100% - 3.4em) / ${nl} - 4px)`;
     if (edit) {
       const drag = !i.routine && !i.habit;
-      return `<div class="tl2i ${drag ? 'drag' : 'fixed'}" style="${pos}"${drag ? ` data-drag="${(i.move || i.ids).join(',')}" data-s="${i.s}" data-e="${i.e}"` : ''}>
+      return `<div class="tl2i ${drag ? 'drag' : 'fixed'}${h < 44 ? ' short' : ''}" style="${pos}"${drag ? ` data-drag="${(i.move || i.ids).join(',')}" data-s="${i.s}" data-e="${i.e}"` : ''}>
         ${drag ? '<span class="hdl t" data-h="t"></span>' : ''}<span class="dot" style="background:${i.color}"></span>${itemText(i)}<small class="tlt">${hhmm(i.s)}–${hhmm(i.e)}</small>${drag ? '<span class="hdl b" data-h="b"></span>' : ''}</div>`;
     }
-    return `<div class="tl2i ${st}${i.more ? ' more' : ''}" style="${pos}">${ckBtn(i)}<span class="tlb" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}">${itemText(i)}</span></div>`;
+    return `<div class="tl2i ${st}${i.more ? ' more' : ''}${h < 44 ? ' short' : ''}" style="${pos}">${ckBtn(i)}<span class="tlb" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}">${itemText(i)}</span></div>`;
   }).join('') + '</div>';
   return html;
 }
