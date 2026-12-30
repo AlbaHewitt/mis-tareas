@@ -75,7 +75,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '55';
+document.documentElement.dataset.v = '56';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -118,7 +118,7 @@ function applyLook() {
   const dark = look.theme === 'dark' || (look.theme === 'auto' && darkMQ.matches);
   const [a, soft, ink] = (ACCENTS[look.accent] || ACCENTS.azul)[dark ? 'd' : 'l'];
   root.style.setProperty('--accent', a); root.style.setProperty('--accent-soft', soft); root.style.setProperty('--accent-ink', ink);
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#121413' : '#f3f4f1'));
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#121413' : '#ffffff'));
 }
 applyLook();
 darkMQ.addEventListener?.('change', applyLook);
@@ -127,6 +127,40 @@ darkMQ.addEventListener?.('change', applyLook);
 const catOf = id => cats.find(c => c.id === id) || NO_CAT;
 const colorVar = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : `var(--k-${COLORS.includes(c) ? c : 'gris'})`;
 const children = id => tasks.filter(x => x.parentId === id);
+// ---------- Un color y unas siglas por asignatura ----------
+// Asignatura = tarea de Estudio con partes. Lo suelto de Estudio que la nombra ("Examen de Cálculo III") toma su color
+// (sin verde, que es el de los hábitos, ni rojo, que es lo atrasado y los exámenes)
+const SUBJ_COLORS = ['azul', 'naranja', 'turquesa', 'violeta', 'rosa', 'amarillo', 'marron'];
+let subjCache = null;
+const isStudyTask = t => t.cat === 'estudio' || /^estudio/i.test(catOf(t.cat).name || '');
+function subjectMap() {
+  if (subjCache) return subjCache;
+  const pars = new Set(tasks.map(t => t.parentId).filter(Boolean)), names = new Map();
+  tasks.forEach(t => { if (!t.parentId && pars.has(t.id) && isStudyTask(t)) names.set(fold(t.title).trim(), t.title); });
+  const used = new Set(), map = new Map();
+  [...names.keys()].sort().forEach(k => {
+    let i = [...k].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % SUBJ_COLORS.length;
+    if (used.size === SUBJ_COLORS.length) used.clear();
+    while (used.has(i)) i = (i + 1) % SUBJ_COLORS.length;
+    used.add(i); map.set(k, { name: names.get(k), color: colorVar(SUBJ_COLORS[i]), rx: new RegExp('(^|[^a-z0-9])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])') });
+  });
+  return (subjCache = map);
+}
+function subjectOf(t) {
+  const root = (t.parentId && tasks.find(p => p.id === t.parentId)) || t; if (!isStudyTask(root)) return null;
+  const k = fold(root.title).trim(), m = subjectMap(); if (m.has(k)) return m.get(k);
+  let best = null, len = 0; m.forEach((v, n) => { if (n.length > len && v.rx.test(k)) { best = v; len = n.length; } });
+  return best;
+}
+const taskColor = t => subjectOf(t)?.color || colorVar(catOf(t.cat).color);
+const isExam = t => !t.parentId && /^examen(es)?\b/i.test(t.title || '') && !children(t.id).length;
+// "Cálculo III" → CA3, "Lenguajes" → LEN, "AED" → AED
+function siglas(text) {
+  const w = fold(text).toUpperCase().replace(/[^A-Z0-9 ]+/g, ' ').split(/\s+/).filter(x => x && !/^(DE|DEL|LA|EL|LAS|LOS|Y|A|EN|AL|CON|PARA)$/.test(x)); if (!w.length) return '·';
+  const last = w.length > 1 ? w[w.length - 1] : '', num = { I: '1', II: '2', III: '3', IV: '4', V: '5' }[last] || (/^\d$/.test(last) ? last : '');
+  return num ? w[0].slice(0, 2) + num : w[0].slice(0, 3);
+}
+const taskSig = t => isExam(t) ? 'EXA' : siglas(subjectOf(t)?.name || (t.parentId && tasks.find(p => p.id === t.parentId)?.title) || t.title);
 const progressOf = id => { const ch = children(id); return { done: ch.filter(c => c.done).length, total: ch.length }; };
 
 function clean(t) {
@@ -2088,8 +2122,8 @@ $('#list').addEventListener('change', e => {
 // Concentración por asignatura: las partes cuentan para su tarea grande (p. ej. "Examen Geometría")
 // ---------- Progreso a tu gusto: orden, qué apartados se ven y su color ----------
 const PCARDS = [
-  ['metas', 'Metas del año', null, () => goalsHTML()],
   ['tiempo', 'Tiempo dedicado', null, () => timeHTML()],
+  ['metas', 'Metas del año', null, () => goalsHTML()],
   ['nivel', 'Nivel y logros', 'logros', () => levelHTML()],
   ['progreso', 'Tu progreso (el año y sus semanas)', null, p => progCalHTML(p)],
   ['pasos', 'Pasos (de la app Salud)', null, () => saludHTML()],
@@ -2104,7 +2138,7 @@ const RAINBOW = ['#e03131', '#f76707', '#f59f00', '#37b24d', '#1c7ed6', '#4263eb
 const LEVELS = { progreso: ['Nada', 'Poco', 'La mitad', 'Casi todo', 'Todo'], semana: ['L', 'M', 'X', 'J', 'V', 'S', 'D'], animo: ['Muy mal', 'Regular', 'Normal', 'Bien', 'Genial'], mes: ['Nada', 'Poco', 'La mitad', 'Casi todo', 'Todo'], ano: ['Nada', 'Poco', 'La mitad', 'Casi todo', 'Todo'], apartados: ['Nada', 'Poco', 'La mitad', 'Casi todo', 'Todo'] };
 const levelCols = (P, id) => LEVELS[id].map((_, i) => (P.levels?.[id] || [])[i] || RAINBOW[i]);
 function progOrder() {
-  const o = [...new Set(progPrefs().order.map(id => ['semana', 'mes', 'ano'].includes(id) ? 'progreso' : id))].filter(id => PCARDS.some(c => c[0] === id)), first = o.includes('metas') ? [] : ['metas'];
+  const o = [...new Set(progPrefs().order.map(id => ['semana', 'mes', 'ano'].includes(id) ? 'progreso' : id))].filter(id => PCARDS.some(c => c[0] === id)), first = !o.length || o.includes('metas') ? [] : ['metas'];
   return [...first, ...o, ...PCARDS.map(c => c[0]).filter(id => !o.includes(id) && !first.includes(id))].map(id => PCARDS.find(c => c[0] === id));
 }
 const cardOn = c => !progPrefs().off.includes(c[0]) && (!c[2] || on(c[2]));
@@ -2822,7 +2856,7 @@ function calDayItems(byCat, d) {
   const timed = [], allDay = [];
   list.forEach(t => {
     const par = t.parentId ? tasks.find(p => p.id === t.parentId) : null, age = ageOn(t, d);
-    const it = { id: t.id, title: (t.cat === 'cumple' ? '🎂 ' : '') + (par ? par.title : t.title) + (age ? ` (${age})` : ''), sub: par ? t.title : '', color: colorVar(catOf(t.cat).color), done: !!t.done && !t.ghost, ghost: !!t.ghost, loc: t.loc || '', flag: !!t.flag };
+    const it = { id: t.id, title: (t.cat === 'cumple' ? '🎂 ' : '') + (par ? par.title : t.title) + (age ? ` (${age})` : ''), sub: par ? t.title : '', color: taskColor(t), sig: taskSig(t), exam: isExam(t), done: !!t.done && !t.ghost, ghost: !!t.ghost, loc: t.loc || '', flag: !!t.flag };
     if (!t.time) { allDay.push(it); return; }
     const s = toMin(t.time); let e = t.endTime ? toMin(t.endTime) : s + 60; if (e <= s) e += 1440;
     timed.push({ ...it, s, e });
@@ -2837,15 +2871,20 @@ function calDayItems(byCat, d) {
   });
   return { timed: timed.sort((a, b) => a.s - b.s || a.e - b.e), allDay };
 }
-const laneIt = items => { const lanes = []; items.forEach(i => { let l = lanes.findIndex(end => end <= i.s); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = i.e; i.lane = l; }); return Math.max(1, lanes.length); };
-const calBlock = (i, top, nl, compact) => { const drag = !i.ghost && !i.routine && !i.habit;
-  return `<button class="cblk${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}${(i.e - i.s) / 60 * calPX < 34 ? ' short' : ''}" style="top:${top(i.s)}px;height:${Math.max(18, (i.e - i.s) / 60 * calPX - 2)}px;left:calc(100% * ${i.lane / nl} + 2px);width:calc(100% / ${nl} - 5px);--c:${i.color}" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}"${drag ? ` data-cdrag="${i.id}" data-s="${i.s}" data-e="${i.e}"` : ''}>
-  ${drag ? '<i class="cres t" data-ch="t"></i>' : ''}<b>${i.flag ? '🚩 ' : ''}${esc(i.title)}</b>${!compact && i.sub ? `<small>${esc(i.sub)}</small>` : ''}<small class="ctime">${hhmm(i.s)}${!compact && i.loc ? ' · 📍 ' + esc(i.loc) : ''}</small>${drag ? '<i class="cres b" data-ch="b"></i>' : ''}</button>`; };
+// Solo comparten ancho las cosas que coinciden entre sí; el resto del día sigue a todo lo ancho
+const laneIt = items => { let group = [], ends = [], until = -1;
+  const close = () => { group.forEach(i => { i.nl = ends.length; }); group = []; ends = []; };
+  [...items].sort((a, b) => a.s - b.s).forEach(i => { if (i.s >= until) close();
+    let l = ends.findIndex(e => e <= i.s); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = i.e; i.lane = l; group.push(i); until = Math.max(until, i.e); });
+  close(); };
+const calBlock = (i, top, compact, slim) => { const nl = i.nl || 1, drag = !i.ghost && !i.routine && !i.habit;
+  return `<button class="cblk${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}${(i.e - i.s) / 60 * calPX < 34 ? ' short' : (i.e - i.s) / 60 * calPX < 84 ? ' mid' : ''}${i.exam ? ' exam' : ''}${slim ? ' slim' : ''}" title="${esc(i.title)}" aria-label="${esc([i.title, i.sub, hhmm(i.s)].filter(Boolean).join(', '))}" style="top:${top(i.s)}px;height:${Math.max(18, (i.e - i.s) / 60 * calPX - 2)}px;left:calc(100% * ${i.lane / nl} + 2px);width:calc(100% / ${nl} - 5px);--c:${i.color}" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}"${drag ? ` data-cdrag="${i.id}" data-s="${i.s}" data-e="${i.e}"` : ''}>
+  ${drag ? '<i class="cres t" data-ch="t"></i>' : ''}<b>${slim ? (i.sig || siglas(i.title)) : `${i.flag ? '🚩 ' : ''}${esc(i.title)}`}</b>${!slim && i.sub ? `<small>${esc(i.sub)}</small>` : ''}${slim ? '' : `<small class="ctime">${hhmm(i.s)}${!compact && i.loc ? ' · 📍 ' + esc(i.loc) : ''}</small>`}${drag ? '<i class="cres b" data-ch="b"></i>' : ''}</button>`; };
 const wxTxt = (w, short) => w ? `<small class="wx" title="${w.max}° / ${w.min}°">${w.i}${short ? '' : ` ${w.max}°<span>/${w.min}°</span>`}</small>` : '';
 // Sin hora: las partes de una misma tarea ese día van juntas en una que se despliega
 const calGroups = new Set();
-function allChips(list, d, multi) {
-  const chip = (i, cls = '') => `<button class="cchip${cls}${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}" style="--c:${i.color}" data-act="details" data-id="${i.id}"${i.ghost ? '' : ` data-cdrag="${i.id}" data-allday="1"`}>${i.flag ? '🚩 ' : ''}${esc(cls ? i.sub || i.title : i.title)}${!multi && !cls && i.sub ? ` · <small>${esc(i.sub)}</small>` : ''}</button>`;
+function allChips(list, d, multi, slim) {
+  const chip = (i, cls = '') => `<button class="cchip${cls}${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}" style="--c:${i.color}" title="${esc(i.title)}" data-act="details" data-id="${i.id}"${i.ghost ? '' : ` data-cdrag="${i.id}" data-allday="1"`}>${slim ? i.sig : (i.flag ? '🚩 ' : '') + esc(cls ? i.sub || i.title : i.title)}${!multi && !cls && i.sub ? ` · <small>${esc(i.sub)}</small>` : ''}</button>`;
   const byPar = new Map();
   list.forEach(i => { const p = !i.ghost && tasks.find(t => t.id === i.id)?.parentId; if (p) { if (!byPar.has(p)) byPar.set(p, []); byPar.get(p).push(i); } });
   const done = new Set();
@@ -2854,23 +2893,29 @@ function allChips(list, d, multi) {
     if (!ms || ms.length < 2) return chip(i);
     if (done.has(p)) return ''; done.add(p);
     const k = d + '|' + p, open = calGroups.has(k), n = ms.filter(m => m.done).length;
-    return `<button class="cchip cgrp${n === ms.length ? ' done' : ''}${open ? ' open' : ''}" style="--c:${i.color}" data-act="calgrp" data-k="${k}" aria-expanded="${open}" aria-label="${esc(i.title)}: ${ms.length} partes"><b>${multi ? ms.length : `${n}/${ms.length}`}</b> ${esc(i.title)}</button>` + (open ? ms.map(m => chip(m, ' cpart')).join('') : '');
+    return `<button class="cchip cgrp${n === ms.length ? ' done' : ''}${open ? ' open' : ''}" style="--c:${i.color}" data-act="${slim ? 'calwide' : 'calgrp'}" data-d="${d}" data-k="${k}" aria-expanded="${open && !slim}" aria-label="${esc(i.title)}: ${ms.length} partes">${slim ? i.sig : `<b>${multi ? ms.length : `${n}/${ms.length}`}</b> ${esc(i.title)}`}</button>` + (open && !slim ? ms.map(m => chip(m, ' cpart')).join('') : '');
   }).join('');
 }
 // Rejilla de horas (arriba lo que tiene hora; debajo, lo que no)
+let calTog = ''; // en el móvil, el botón "6 sin hora" va arriba, junto a Semana y Mes
 function calGridHTML(byCat, days) {
   const today = todayISO(), now = toMin(nowHM()), data = days.map(d => calDayItems(byCat, d)), all = data.flatMap(x => x.timed), PX = calPX;
   const startH = Math.min(7, ...all.map(i => Math.floor(i.s / 60))), endH = Math.min(24, Math.max(23, ...all.map(i => Math.ceil(i.e / 60))));
   const top = m => (m - startH * 60) / 60 * PX, H = (endH - startH) * PX, multi = days.length > 1, compact = days.length > 3;
-  const head = multi ? `<div class="cg-head"><span></span>${days.map(d => { const x = parseISO(d); return `<button class="cg-day${d === today ? ' today' : ''}" data-act="calgo" data-d="${d}"><span>${DAY_LETTER[x.getDay()]}</span><b>${x.getDate()}</b>${wxTxt(wxOf(d), compact)}</button>`; }).join('')}</div>` : '';
+  // En el móvil, el día elegido (hoy, si no tocas otro) va ancho y se lee entero; los demás, estrechos y con siglas
+  const narrow = compact && innerWidth < 820, wide = !narrow ? '' : days.includes(calSel) ? calSel : days.includes(today) ? today : days[0], slim = d => narrow && d !== wide;
+  const cols1 = narrow ? days.map(d => d === wide ? 'minmax(0, 3.3fr)' : 'minmax(0, 1fr)').join(' ') : `repeat(${days.length}, minmax(0, 1fr))`;
+  const head = multi ? `<div class="cg-head"><span></span>${days.map(d => { const x = parseISO(d); return `<button class="cg-day${d === today ? ' today' : ''}${d === wide ? ' wide' : ''}" data-act="${slim(d) ? 'calwide' : 'calgo'}" data-d="${d}" aria-label="${slim(d) ? 'Abrir' : 'Ver'} el ${x.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })}"><span>${d === wide ? cap(x.toLocaleDateString('es-ES', { weekday: 'long' })) : DAY_LETTER[x.getDay()]}</span><b>${x.getDate()}</b>${wxTxt(wxOf(d), compact)}</button>`; }).join('')}</div>` : '';
   // En la semana, lo que no tiene hora va plegado (cada día dice cuántas) para que se vea la tabla de horas; se despliega con un botón
   const nAll = data.reduce((n, x) => n + x.allDay.length, 0), allOpen = !multi || lsGet('cal-allday') === '1';
-  const lbl = multi && nAll ? `<button class="cg-lbl cg-tog${allOpen ? ' open' : ''}" data-act="calall" aria-expanded="${allOpen}" aria-label="${allOpen ? 'Ocultar' : 'Ver'} las ${nAll} tareas sin hora">Sin hora<b>${nAll}</b></button>` : '<span class="cg-lbl">Sin hora</span>';
-  const allDay = `<div class="cg-all${allOpen ? '' : ' shut'}">${lbl}${data.map((x, k) => `<div class="cg-allcol" data-d="${days[k]}">${!allOpen ? (x.allDay.length ? `<button class="cg-cnt" data-act="calall" aria-label="${x.allDay.length} sin hora">${x.allDay.length}</button>` : '') : allChips(x.allDay, days[k], multi)}</div>`).join('')}</div>`;
-  let hours = ''; for (let h = startH; h <= endH; h++) hours += `<div class="tl2h" style="top:${(h - startH) * PX}px"><span>${pad(h % 24)}:00</span></div>`;
-  const cols = days.map((d, k) => { const t = data[k].timed, nl = laneIt(t);
-    return `<div class="cg-col${d === today ? ' today' : ''}" data-d="${d}" data-sh="${startH}">${d === today && now >= startH * 60 && now <= endH * 60 ? `<div class="tl2now" style="top:${top(now)}px;left:0"></div>` : ''}${t.map(i => calBlock(i, top, nl, compact)).join('')}</div>`; }).join('');
-  return `<div class="cgrid${multi ? ' week' : ''}${compact ? ' compact' : ''}" style="--n:${days.length}">${head}${data.some(x => x.allDay.length) ? allDay : allDay.replace('class="cg-all"', 'class="cg-all empty"')}<div class="cg-body" style="height:${H}px">${hours}<div class="cg-cols">${cols}</div></div></div>`;
+  const togBtn = `<button class="cg-lbl cg-tog${allOpen ? ' open' : ''}" data-act="calall" aria-expanded="${allOpen}" aria-label="${allOpen ? 'Ocultar' : 'Ver'} las ${nAll} tareas sin hora">${narrow ? `<b>${nAll}</b> sin hora` : `Sin hora<b>${nAll}</b>`}</button>`;
+  calTog = narrow && nAll ? togBtn : '';
+  const lbl = narrow ? '<span></span>' : multi && nAll ? togBtn : '<span class="cg-lbl">Sin hora</span>';
+  const allDay = `<div class="cg-all${allOpen ? '' : ' shut'}">${lbl}${data.map((x, k) => `<div class="cg-allcol" data-d="${days[k]}">${!allOpen ? (x.allDay.length ? `<button class="cg-cnt" data-act="calall" aria-label="${x.allDay.length} sin hora">${x.allDay.length}</button>` : '') : allChips(x.allDay, days[k], multi, slim(days[k]))}</div>`).join('')}</div>`;
+  let hours = ''; for (let h = startH; h <= endH; h++) hours += `<div class="tl2h" style="top:${(h - startH) * PX}px"><span>${narrow ? h % 24 : pad(h % 24) + ':00'}</span></div>`;
+  const cols = days.map((d, k) => { const t = data[k].timed; laneIt(t);
+    return `<div class="cg-col${d === today ? ' today' : ''}" data-d="${d}" data-sh="${startH}">${d === today && now >= startH * 60 && now <= endH * 60 ? `<div class="tl2now" style="top:${top(now)}px;left:0"></div>` : ''}${t.map(i => calBlock(i, top, compact, slim(d))).join('')}</div>`; }).join('');
+  return `<div class="cgrid${multi ? ' week' : ''}${compact ? ' compact' : ''}${narrow ? ' narrow' : ''}" style="--n:${days.length};--cols:${cols1}">${head}${data.some(x => x.allDay.length) ? allDay : allDay.replace('class="cg-all"', 'class="cg-all empty"')}<div class="cg-body" style="height:${H}px">${hours}<div class="cg-cols">${cols}</div></div></div>`;
 }
 function calendarHTML(byCat) {
   const d = calDate(), x = parseISO(d), days = calMode === 'dia' || calMode === 'semana' ? gridDays() : [];
@@ -2878,11 +2923,12 @@ function calendarHTML(byCat) {
   const title = calMode === 'dia' ? `${cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}${wxTxt(wxOf(d))}`
     : calMode === 'semana' ? `${fmt(days[0], { day: 'numeric', month: 'short' })} – ${fmt(days[days.length - 1], { day: 'numeric', month: 'short', year: 'numeric' })}${wk && calN >= 7 ? ` <small class="wkn">S${isoWeek(days[0])}</small>` : ''}`
     : '';
-  let html = `<div class="calbar"><div class="segs">${CAL_MODES.map(([m, l]) => `<button type="button" class="seg ${calMode === m ? 'on' : ''}" data-act="calmode" data-m="${m}">${l}</button>`).join('')}</div><button class="btn small" data-act="caltoday">Hoy</button></div>`;
-  if (calMode === 'mes') return html + monthCalHTML(byCat);
+  let html = `<div class="calbar"><div class="segs">${CAL_MODES.map(([m, l]) => `<button type="button" class="seg ${calMode === m ? 'on' : ''}" data-act="calmode" data-m="${m}">${l}</button>`).join('')}</div>%%SINHORA%%<button class="btn small" data-act="caltoday">Hoy</button></div>`;
+  if (calMode === 'mes') return html.replace('%%SINHORA%%', '') + monthCalHTML(byCat);
   if (calMode === 'dia') html += `<button class="btn ghost small calback" data-act="calmonth" data-d="${d}">‹ ${cap(x.toLocaleDateString('es-ES', { month: 'long' }))}</button>`;
   html += `<div class="weeknav"><button class="iconbtn" data-act="calprev" aria-label="Anterior">‹</button><strong>${title}</strong><button class="iconbtn" data-act="calnext" aria-label="Siguiente">›</button></div>`;
-  return html + calGridHTML(byCat, days) + `<p class="hint" style="text-align:center">Toca un hueco para apuntar algo, o mantén pulsado y arrastra para elegir las horas · mantén pulsada una tarea para moverla (o suéltala sin moverla para ver más opciones) · pellizca hacia arriba o abajo para ver las horas más grandes o más pequeñas</p>`;
+  const grid = calGridHTML(byCat, days); html = html.replace('%%SINHORA%%', () => calTog);
+  return html + grid + `<p class="hint" style="text-align:center">${calMode === 'semana' && innerWidth < 820 ? 'Toca el nombre de un día para ensancharlo, y otra vez para verlo solo · ' : ''}Toca un hueco para apuntar algo, o mantén pulsado y arrastra para elegir las horas · mantén pulsada una tarea para moverla (o suéltala sin moverla para ver más opciones) · pellizca hacia arriba o abajo para ver las horas más grandes o más pequeñas</p>`;
 }
 function calNav(n) {
   const d = calDate();
@@ -3088,7 +3134,7 @@ function monthCalHTML(byCat) {
   for (let i = 0; i < lead; i++) cellL.push('<span></span>');
   for (let day = 1; day <= n; day++) {
     const d = `${ym}-${pad(day)}`, list = dayTasks(d), late = list.some(t => !t.done && d < today), w = wxOf(d);
-    const dots = [...new Set(list.map(t => catOf(t.cat).color))].slice(0, list.length > 4 ? 3 : 4).map(c => `<i style="background:${colorVar(c)}"></i>`).join('');
+    const dots = [...new Set(list.map(taskColor))].slice(0, list.length > 4 ? 3 : 4).map(c => `<i style="background:${c}"></i>`).join('');
     cellL.push(`<button class="mcell ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''} ${late ? 'late' : ''}" data-act="calday" data-d="${d}"><span>${day}</span>${w ? `<span class="mwx">${w.i}</span>` : ''}<span class="mdots">${dots}${list.length > 4 ? `<em>${list.length}</em>` : ''}</span></button>`);
   }
   let cells = '';
@@ -3099,7 +3145,7 @@ function monthCalHTML(byCat) {
     <div class="mcal${calPrefs().weekNums ? ' wk' : ''}">${calPrefs().weekNums ? '<b></b>' : ''}<b>L</b><b>M</b><b>X</b><b>J</b><b>V</b><b>S</b><b>D</b>${cells}</div>
     <h2 class="group"><span>${cap(parseISO(sel).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}${wxTxt(wxOf(sel))}</span><button class="btn ghost small" data-act="calgo" data-d="${sel}">Ver el día ›</button></h2>
     ${selReal.length ? `<ul class="list">${listItemsHTML(selReal)}</ul>` : ''}
-    ${selGh.length ? `<div style="display:grid;gap:6px;margin-top:6px">${selGh.map(t => `<button class="ghost" data-act="edit" data-id="${t.id}"><span class="dot" style="background:${colorVar(catOf(t.cat).color)}"></span><span><b>${esc(t.title)}</b>${t.time ? ' · ' + t.time : ''}</span><span>↻</span></button>`).join('')}</div>` : ''}
+    ${selGh.length ? `<div style="display:grid;gap:6px;margin-top:6px">${selGh.map(t => `<button class="ghost" data-act="edit" data-id="${t.id}"><span class="dot" style="background:${taskColor(t)}"></span><span><b>${esc(t.title)}</b>${t.time ? ' · ' + t.time : ''}</span><span>↻</span></button>`).join('')}</div>` : ''}
     ${!selReal.length && !selGh.length ? '<p class="free">Nada este día</p>' : ''}`;
 }
 // --- Matriz de prioridades (urgente = vence en 2 días o antes; importante = prioridad alta) ---
@@ -3129,7 +3175,7 @@ function renderDetails() {
   const ref = [todayISO(), t.date || '', t.parentId ? '' : root.date || ''].sort().pop();
   let soon = parts.filter(p => !p.date || p.date <= ref), later = parts.filter(p => p.date && p.date > ref);
   if (!soon.length) { soon = later.slice(0, 1); later = later.slice(1); }
-  const partLis = list => list.map(p => `<li class="${p.done ? 'done' : ''} ${p.id === t.id && t.parentId ? 'me' : ''}" style="--c:${colorVar(c.color)}"><button class="check" data-dact="toggle" data-id="${p.id}" aria-label="${p.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(p.title)}">${TICK('var(--surface)')}</button>
+  const partLis = list => list.map(p => `<li class="${p.done ? 'done' : ''} ${p.id === t.id && t.parentId ? 'me' : ''}" style="--c:${taskColor(root)}"><button class="check" data-dact="toggle" data-id="${p.id}" aria-label="${p.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(p.title)}">${TICK('var(--surface)')}</button>
         <span><b>${esc(p.title)}</b><small>${p.date ? friendlyDate(p.date) : 'Sin fecha'}${p.time ? ' · ' + p.time : ''} · ⭐ ${partPoints(p)}</small></span>
         <span class="tacts"><button type="button" class="tbtn2" data-dact="edit" data-id="${p.id}" aria-label="Editar ${esc(p.title)}" title="Editar">${SLIDERS}</button><button type="button" class="tbtn2" data-dact="pmore" data-id="${p.id}" aria-label="Más cosas de ${esc(p.title)}" title="Más">${DOTS}</button></span></li>`).join('');
   $('#detailTitle').textContent = root.title;
@@ -3234,7 +3280,7 @@ function listItemsHTML(list) {
 }
 function groupHTML(parent, ms, k, whole) {
   if (!parent) return ms.map(taskHTML).join('');
-  const c = colorVar(catOf(parent.cat).color), key = 'l' + k, open = openGroups.has(key), allDone = ms.every(m => m.done), pr = progressOf(parent.id);
+  const c = taskColor(parent), key = 'l' + k, open = openGroups.has(key), allDone = ms.every(m => m.done), pr = progressOf(parent.id);
   const pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
   return `<li class="task tgroup ${allDone ? 'done' : ''}" data-gid="${parent.id}" style="--c:${c}">
     <div class="row">
@@ -3266,7 +3312,7 @@ function hoyItems(edit) {
   tasks.filter(p => !p.parentId && p.date === today && children(p.id).length && !(edit && p.done)).sort(sortParts).forEach(p => {
     const ms = dueParts(p.id, today).filter(x => !(edit && x.done)), pr = progressOf(p.id), done = ms.every(x => x.done), more = done && pr.done < pr.total;
     ms.forEach(x => taken.add(x.id));
-    place({ key: 'hs' + p.id, ids: ms.map(x => x.id), move: [p.id], id: p.id, members: ms, multi: ms.length > 0, more, color: colorVar(catOf(p.cat).color), title: p.title,
+    place({ key: 'hs' + p.id, ids: ms.map(x => x.id), move: [p.id], id: p.id, members: ms, multi: ms.length > 0, more, color: taskColor(p), title: p.title,
       sub: more ? (ms.length ? `Lo de hoy, hecho · ${pr.done}/${pr.total}` : `Nada pendiente hoy · ${pr.done}/${pr.total}`) : ms.length ? `${ms.filter(x => x.done).length}/${ms.length} partes` : '✓ Terminada', done, flag: !!p.flag }, p);
   });
   tasks.filter(t => t.date === today && !children(t.id).length && !taken.has(t.id) && !(edit && t.done)).sort(sortParts).forEach(t => {
@@ -3282,7 +3328,7 @@ function hoyItems(edit) {
     const multi = ms.length > 1 || (!!par && par.date === today), done = ms.every(x => x.done), pr = par ? progressOf(par.id) : null;
     // Si lo de hoy está hecho pero a la tarea aún le quedan partes, no se tacha entera
     const more = !!pr && done && pr.done < pr.total;
-    const it = { key: 'h' + k, ids: ms.map(x => x.id), move: own, id: t.id, members: ms, multi, more, color: colorVar(catOf(t.cat).color),
+    const it = { key: 'h' + k, ids: ms.map(x => x.id), move: own, id: t.id, members: ms, multi, more, color: taskColor(t),
       title: par ? par.title : t.title, sub: par ? (more ? `Lo de hoy, hecho · ${pr.done}/${pr.total}` : multi ? `${ms.filter(x => x.done).length}/${ms.length} partes` : t.title) : '', done, flag: ms.some(x => x.flag || par?.flag) };
     place(it, t);
   });
@@ -3300,20 +3346,18 @@ function hoyItems(edit) {
   return { items: items.sort((a, b) => a.s - b.s || a.e - b.e), extras, late: tasks.filter(t => isLate(t) && !children(t.id).length && !taken.has(t.id)).sort(sortTasks) };
 }
 const ckBtn = it => `<button class="ck${it.done ? ' on' : ''}" style="--c:${it.color}" ${it.routine ? `data-act="rall" data-id="${it.routine}"` : it.habit ? `data-act="hok" data-id="${it.habit}"` : `data-act="gtoggle" data-ids="${it.ids.join(',')}"`} aria-label="${it.done ? 'Marcar como pendiente' : 'Completar'}: ${esc(it.title)}">${TICK('var(--surface)')}</button>`;
-const itemText = it => `<b>${it.flag && !it.done ? '<span class="flagmark" aria-label="Con bandera">🚩</span>' : ''}${esc(it.title)}${it.sub ? `<small class="tsub">${esc(it.sub)}</small>` : ''}</b>`;
+const itemText = (it, when = '') => `<b>${it.flag && !it.done ? '<span class="flagmark" aria-label="Con bandera">🚩</span>' : ''}${esc(it.title)}${it.sub || when ? `<small class="tsub">${esc([it.sub, when].filter(Boolean).join(' · '))}</small>` : ''}</b>`;
 function hoyHTML() {
   const now = toMin(nowHM()), { items, extras, late } = hoyItems(hoyEdit);
   const w = wxOf(todayISO());
   let html = (w && !hoyEdit ? `<div class="wxline">${w.i} <b>${w.max}°</b> / ${w.min}° · ${esc(calPrefs().wx.name)}</div>` : '') + (hoyEdit ? '' : countdownHTML()) + timerBannerHTML() + backupBannerHTML() + (hoyEdit ? '' : birthdayHTML() + monthBannerHTML() + closeBannerHTML());
   if (hoyEdit) return html + hoyEditHTML(items, extras);
-  const pending = items.filter(i => !i.done).length + extras.filter(i => !i.done).length;
-  const habLeft = habits.filter(h => (h.kind === 'quit' || (h.kind === 'build' && h.freq === 'daily')) && !habitDoneToday(h));
-  if (habLeft.length) { const names = habLeft.slice(0, 2).map(h => h.name).join(', ') + (habLeft.length > 2 ? ` y ${habLeft.length - 2} más` : '');
-    html += `<button class="hableft" data-act="gohabits"><span>🔥</span><span><b>${habLeft.length} ${habLeft.length === 1 ? 'hábito' : 'hábitos'} por hacer hoy</b><small>${esc(names)}</small></span><span class="go">›</span></button>`; }
+  const wide = innerWidth >= 820, pending = hoyPending({ items, extras, late });
+  const habLeft = habits.filter(h => (h.kind === 'quit' || h.kind === 'build') && habitToday(h) && !habitDoneToday(h));
   const any = items.length + extras.length, xPendN = extras.filter(i => !i.done).length;
   // Organizar solo sirve si hay algo sin hora por colocar; Editar, si hay algo en el día
   const acts = any ? `<span class="hoyacts">${xPendN ? '<button class="btn small" data-act="organize">✨ Organizar</button>' : ''}<button class="btn small" data-act="hoyedit">${icon('sliders')} Editar</button></span>` : '';
-  html += `<div class="hoygrid"><div class="hoymain">${any || late.length ? `<div class="hoyhead"><span>${pending ? `${pending} por hacer` : any ? '¡Todo hecho! 🎉' : ''}</span>${acts}</div>` : ''}%%PLEGADOS%%`;
+  html += `<div class="hoygrid"><div class="hoymain">%%RESUMEN%%${any || late.length ? `<div class="hoyhead"><span>${pending ? `${pending} por hacer` : any ? '¡Todo hecho! 🎉' : ''}</span>${acts}</div>` : ''}%%PLEGADOS%%`;
   if (items.length) html += timelineHTML(items, now, false);
   else if (!any) html += `<div class="empty"><strong>Nada para hoy</strong><span>Pulsa + y escríbelo como lo dirías: “mañana a las 8 correr” o “llamar al médico el lunes”.</span></div>`;
   const row = (it, cls) => {
@@ -3321,19 +3365,29 @@ function hoyHTML() {
     return `<div class="xrow ${cls}${it.more ? ' more' : ''}">${ckBtn(it)}<span class="xb" data-act="${it.multi ? 'gopen' : 'details'}" data-id="${it.id}" data-key="${it.key || ''}">${itemText(it)}</span>${it.multi ? `<button class="chev${open ? ' open' : ''}" data-act="gopen" data-key="${it.key}" aria-label="Ver las partes" aria-expanded="${open}">›</button>` : rowActs(it.id, it.title)}</div>
       ${open ? `<div class="xsub">${it.members.map(m => `<div class="xrow sub ${m.done ? 'done' : ''}">${ckBtn({ ids: [m.id], color: it.color, done: m.done, title: m.title })}<span class="xb" data-act="details" data-id="${m.id}"><b>${esc(m.title)}${m.date && m.date < todayISO() ? `<small class="tsub">era ${friendlyDate(m.date).toLowerCase()}</small>` : ''}</b></span>${rowActs(m.id, m.title)}</div>`).join('')}</div>` : ''}`;
   };
-  // Lo que no tiene hora y lo que quedó de otros días: un botón arriba que se despliega
-  const fold = (k, icon, label, n, cls, inner) => { const op = lsGet('hoy-' + k) === '1';
-    return `<button class="xtoggle ${cls}${op ? ' open' : ''}" data-act="xtog" data-k="${k}" aria-expanded="${op}"><span>${icon} ${label}</span><b>${n}</b><span class="chev">›</span></button>${op ? inner : ''}`; };
-  let plegados = '';
+  // Arriba, un resumen en una línea: lo que no tiene hora, lo de otros días y los hábitos. Cada número se toca y despliega lo suyo.
+  // En pantallas anchas esas listas van al lado del horario, ya abiertas
+  const isOpen = k => { const v = lsGet('hoy-' + k); return wide ? v !== '0' : v === '1'; };
+  const strip = [], lists = [];
+  const fold2 = (k, n, label, cls, inner) => { const op = isOpen(k);
+    strip.push(`<button class="xtoggle ${cls}${op ? ' open' : ''}" data-act="xtog" data-k="${k}" aria-expanded="${op}"><b>${n}</b><span>${label}</span></button>`);
+    if (op) lists.push(`${wide || strip.length > 1 ? `<h2 class="group ${cls}"><span>${cap(label)}</span></h2>` : ''}${inner}`); };
+  let sueltas = '';
   // Lo que lleva bandera no se esconde nunca; el resto sin hora se pliega solo si también hay línea de horas
   const flagged = extras.filter(x => x.flag && !x.done), xl = extras.filter(x => !flagged.includes(x)).sort((a, b) => a.done - b.done), xPend = xl.filter(x => !x.done).length;
-  if (flagged.length) plegados += `<div class="xlist flagged">${flagged.map(x => row(x, '')).join('')}</div>`;
-  if (xl.length && items.length) plegados += fold('x', '📋', 'Tareas sin hora', xPend ? xPend : '✓', '', `<div class="xlist">${xl.map(x => row(x, x.done ? 'done' : '')).join('')}</div>`);
-  else if (xl.length) plegados += `<div class="xlist">${xl.map(x => row(x, x.done ? 'done' : '')).join('')}</div>`;
-  if (late.length) plegados += fold('late', '⏳', 'De otros días', late.length, 'late', `<div class="latebar"><button class="chip" data-act="mvlate" data-to="hoy">Todas a hoy</button><button class="chip" data-act="mvlate" data-to="manana">A mañana</button><button class="chip" data-act="mvlate" data-to="none">Sin fecha</button></div><div class="xlist">${late.map(t => { const par = t.parentId ? tasks.find(p => p.id === t.parentId) : null; return row({ ids: [t.id], id: t.id, title: par ? par.title : t.title, sub: `${par ? t.title + ' · ' : ''}${friendlyDate(t.date).toLowerCase()}`, color: colorVar(catOf(t.cat).color), done: false }, 'late'); }).join('')}</div>`);
-  html = html.replace('%%PLEGADOS%%', plegados) + '</div><div class="hoyside">';
-  return html + '</div></div>';
+  if (flagged.length) sueltas += `<div class="xlist flagged">${flagged.map(x => row(x, '')).join('')}</div>`;
+  if (xl.length && items.length) fold2('x', xPend ? xPend : '✓', 'sin hora', '', `<div class="xlist">${xl.map(x => row(x, x.done ? 'done' : '')).join('')}</div>`);
+  else if (xl.length) sueltas += `<div class="xlist">${xl.map(x => row(x, x.done ? 'done' : '')).join('')}</div>`;
+  if (late.length) fold2('late', late.length, 'de otros días', 'late', `<div class="latebar"><button class="chip" data-act="mvlate" data-to="hoy">Todas a hoy</button><button class="chip" data-act="mvlate" data-to="manana">A mañana</button><button class="chip" data-act="mvlate" data-to="none">Sin fecha</button></div><div class="xlist">${late.map(t => { const par = t.parentId ? tasks.find(p => p.id === t.parentId) : null; return row({ ids: [t.id], id: t.id, title: par ? par.title : t.title, sub: `${par ? t.title + ' · ' : ''}${friendlyDate(t.date).toLowerCase()}`, color: taskColor(t), done: false }, 'late'); }).join('')}</div>`);
+  if (habLeft.length) strip.push(`<button class="xtoggle" data-act="gohabits" aria-label="${habLeft.length} hábitos por hacer hoy: ${esc(habLeft.map(h => h.name).join(', '))}"><b>${habLeft.length}</b><span>${habLeft.length === 1 ? 'hábito' : 'hábitos'}</span></button>`);
+  const stripHTML = strip.length ? `<div class="hoystrip" style="--k:${strip.length}">${strip.join('')}</div>` : '', side = lists.join('');
+  html = html.replace('%%RESUMEN%%', () => stripHTML).replace('%%PLEGADOS%%', () => sueltas + (wide ? '' : side)) + '</div>';
+  return html + (wide && side ? `<div class="hoyside">${side}</div>` : '') + '</div>';
 }
+// Lo que queda hoy, contado igual en la pantalla y en el número de la pestaña: tareas (un grupo cuenta como una) y lo atrasado; los hábitos van aparte
+const hoyPending = ({ items, extras, late }) => items.filter(i => !i.done && !i.habit && !i.routine).length + extras.filter(i => !i.done).length + late.length;
+// Hábitos que tocan hoy de verdad: los de "3 veces por semana" sin días fijos no se dan por pendientes
+const habitToday = h => habitDue(h, todayISO()) && applies(h, todayISO()) && (h.kind === 'quit' || h.freq === 'daily' || (h.freq === 'weekly' && !!h.days?.length) || (h.freq === 'monthly' && !!h.mdays?.length));
 // La línea de horas: cada hora mide lo mismo. En modo editar: tocar = cambiar la hora; mantener = arrastrar.
 let tlStartH = 7;
 function timelineHTML(items, now, edit) {
@@ -3344,21 +3398,20 @@ function timelineHTML(items, now, edit) {
   const endH = Math.min(26, Math.max(edit ? 23 : Math.max(Math.floor(now / 60) + 2, 21), ...items.map(i => Math.ceil(i.e / 60))));
   tlStartH = startH;
   const top = m => (m - startH * 60) / 60 * HOUR_PX;
-  const lanes = []; items.forEach(i => { let l = lanes.findIndex(end => end <= i.s); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = i.e; i.lane = l; });
-  const nl = Math.max(1, lanes.length);
+  laneIt(items);
   let html = (gap ? `<p class="tlfree">☕ Libre hasta las ${pad(firstH % 24)}:${pad(Math.min(...items.map(i => i.s)) % 60)}</p>` : '') + `<div class="tl2${edit ? ' editing' : ''}" style="height:${(endH - startH) * HOUR_PX}px">`;
   for (let h = startH; h <= endH; h++) html += `<div class="tl2h" style="top:${(h - startH) * HOUR_PX}px"><span>${pad(h % 24)}:00</span></div>`;
   if (now >= startH * 60 && now <= endH * 60) html += `<div class="tl2now" style="top:${top(now)}px"></div>`;
   html += items.map(i => {
-    const st = i.done ? 'done' : i.e <= now ? 'late' : i.s <= now ? 'now' : '';
+    const st = i.done ? 'done' : i.e <= now ? 'past' : i.s <= now ? 'now' : '';
     const h = Math.max(22, (i.e - i.s) / 60 * HOUR_PX - 3);
-    const pos = `top:${top(i.s) + 1}px;height:${h}px;left:calc(3.4em + (100% - 3.4em) * ${i.lane / nl});width:calc((100% - 3.4em) / ${nl} - 4px)`;
+    const pos = `top:${top(i.s) + 1}px;height:${h}px;left:calc(3.4em + (100% - 3.4em) * ${i.lane / i.nl});width:calc((100% - 3.4em) / ${i.nl} - 4px)`;
     if (edit) {
       const drag = !i.routine && !i.habit;
       return `<div class="tl2i ${drag ? 'drag' : 'fixed'}${h < 44 ? ' short' : ''}" style="${pos}"${drag ? ` data-drag="${(i.move || i.ids).join(',')}" data-s="${i.s}" data-e="${i.e}"` : ''}>
         ${drag ? '<span class="hdl t" data-h="t"></span>' : ''}<span class="dot" style="background:${i.color}"></span>${itemText(i)}<small class="tlt">${hhmm(i.s)}–${hhmm(i.e)}</small>${drag ? '<span class="hdl b" data-h="b"></span>' : ''}</div>`;
     }
-    return `<div class="tl2i ${st}${i.more ? ' more' : ''}${h < 44 ? ' short' : ''}" style="${pos}">${ckBtn(i)}<span class="tlb" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}">${itemText(i)}</span></div>`;
+    return `<div class="tl2i ${st}${i.more ? ' more' : ''}${h < 44 ? ' short' : ''}" style="${pos};--c:${i.color}">${ckBtn(i)}<span class="tlb" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}">${itemText(i, st === 'now' ? `hasta las ${hhmm(i.e)}` : st === 'past' ? 'terminó a las ' + hhmm(i.e) : `${hhmm(i.s)}–${hhmm(i.e)}`)}</span></div>`;
   }).join('') + '</div>';
   return html;
 }
@@ -3812,6 +3865,8 @@ function listasHubHTML(byCat) {
   const n = k => tasks.filter(t => !t.done && byCat(t) && listHit(k, t)).length;
   const card = (k, icon, name, cnt, cls = '') => `<button class="lcard ${cls}" data-act="lsel" data-k="${k}"><span class="li">${icon}</span><b>${cnt || ''}</b><span>${name}</span></button>`;
   let h = `<div class="lcards">${card('sinfecha', '📥', 'Sin fecha', n('sinfecha'))}${card('flag', '🚩', 'Con bandera', n('flag'), 'red')}${card('compra', '🛒', 'Compra', shop.filter(s => !s.done).length)}<button class="lcard" data-act="shelf" data-k="books"><span class="li">📚</span><b>${shelf.books.items.filter(b => b.status !== 'read').length || ''}</b><span>Libros</span></button><button class="lcard" data-act="shelf" data-k="movies"><span class="li">🎬</span><b>${shelf.movies.items.filter(b => b.status !== 'read').length || ''}</b><span>Películas</span></button></div>`;
+  const subs = tasks.filter(t => !t.parentId && !t.done && byCat(t) && isStudyTask(t) && children(t.id).length).sort((a, b) => a.title.localeCompare(b.title, 'es'));
+  if (subs.length) h += `<h2 class="group"><span>Asignaturas</span></h2><div class="lrows">${subs.map(t => { const pr = progressOf(t.id); return `<button class="lrow subj" data-act="details" data-id="${t.id}" style="--c:${taskColor(t)}"><span class="dot" style="background:var(--c)"></span><span>${esc(t.title)}</span><span class="pbar"><i style="width:${pr.done / pr.total * 100}%"></i></span><small>${pr.done} de ${pr.total}</small></button>`; }).join('')}</div>`;
   const ps = projects.filter(p => !p.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.order - b.order), doneP = projects.filter(p => p.done);
   h += `<h2 class="group"><span>Proyectos</span><button class="btn ghost small" data-act="pnew">+ Nuevo</button></h2>`;
   h += ps.length ? `<div class="plist">${ps.map(projCardHTML).join('')}</div>` : '<p class="hint" style="margin:0 2px 8px">Un proyecto junta las tareas de algo grande: un trabajo, una mudanza, un viaje…</p>';
@@ -4622,7 +4677,7 @@ $('#mgDel').addEventListener('click', () => {
 let timeRange = 'semana';
 function timeHTML() {
   const today = todayISO(), from = timeRange === 'semana' ? mondayOf(today) : today.slice(0, 8) + '01', inR = d => d && d >= from && d <= today;
-  const byCat = {}, byProj = {};
+  const byCat = {}, byProj = {}, bySubj = {};
   tasks.forEach(t => {
     if (children(t.id).length) return;
     let m = Object.entries(t.focusLog || {}).filter(([d]) => inR(d)).reduce((s, [, v]) => s + v, 0);
@@ -4632,13 +4687,15 @@ function timeHTML() {
     const root = t.parentId ? tasks.find(p => p.id === t.parentId) || t : t;
     const ck = cats.some(c => c.id === root.cat) ? root.cat : '';
     byCat[ck] = (byCat[ck] || 0) + m;
+    const su = subjectOf(root); if (su) { const x = (bySubj[su.name] ||= { m: 0, color: su.color }); x.m += m; }
     if (root.project) byProj[root.project] = (byProj[root.project] || 0) + m;
   });
   if (!Object.keys(byCat).length && timeRange === 'semana' && !tasks.some(t => (t.done && (t.ptsDay || '') >= today.slice(0, 8) + '01' && (durationMin(t) || t.minutes)) || Object.keys(t.focusLog || {}).some(d => d >= today.slice(0, 8) + '01'))) return '';
-  const cl = Object.entries(byCat).sort((a, b) => b[1] - a[1]), pl = Object.entries(byProj).sort((a, b) => b[1] - a[1]), tot = cl.reduce((s, x) => s + x[1], 0), max = Math.max(1, ...cl.map(x => x[1]), ...pl.map(x => x[1]));
+  const cl = Object.entries(byCat).sort((a, b) => b[1] - a[1]), pl = Object.entries(byProj).sort((a, b) => b[1] - a[1]), sl = Object.entries(bySubj).sort((a, b) => b[1].m - a[1].m), tot = cl.reduce((s, x) => s + x[1], 0), max = Math.max(1, ...cl.map(x => x[1]), ...pl.map(x => x[1]));
   const row = (name, m, col) => `<div class="focusrow"><span>${esc(name)}</span><span>${fmtDur(m)}</span><div class="bar"><i style="width:${m / max * 100}%;background:${col}"></i></div></div>`;
   return `<section class="summary"><div class="rato-head"><h2>Tiempo dedicado</h2><div class="segs mini"><button type="button" class="seg ${timeRange === 'semana' ? 'on' : ''}" data-act="trange" data-v="semana">Semana</button><button type="button" class="seg ${timeRange === 'mes' ? 'on' : ''}" data-act="trange" data-v="mes">Mes</button></div></div>
-    ${tot ? `<p class="hint">${fmtDur(tot)} en total ${timeRange === 'semana' ? 'esta semana' : 'este mes'}. Cuenta las horas de lo que has hecho y el temporizador.</p>${cl.length > 1 || cl[0][0] ? `<div class="focusrows">${cl.map(([c, m]) => row(c ? catOf(c).name : 'Otras', m, colorVar(catOf(c).color))).join('')}</div>` : ''}
+    ${tot ? `<p class="bignum">${fmtDur(tot)}</p><p class="hint">${timeRange === 'semana' ? 'Esta semana' : 'Este mes'}. Cuenta las horas de lo que has hecho y el temporizador.</p>${cl.length > 1 || cl[0][0] ? `<div class="focusrows">${cl.map(([c, m]) => row(c ? catOf(c).name : 'Otras', m, colorVar(catOf(c).color))).join('')}</div>` : ''}
+      ${sl.length ? `<h3 class="subh">Por asignatura</h3><div class="focusrows">${sl.map(([n, x]) => row(n, x.m, x.color)).join('')}</div>` : ''}
       ${pl.length ? `<span class="label" style="display:block;margin-top:10px">Por proyecto</span><div class="focusrows">${pl.map(([p, m]) => { const pr = projects.find(x => x.id === p); return pr ? row('📁 ' + pr.name, m, colorVar(pr.color)) : ''; }).join('')}</div>` : ''}`
       : `<p class="hint">Aún no hay tiempo apuntado ${timeRange === 'semana' ? 'esta semana' : 'este mes'}. Se cuenta con las horas de inicio y fin de lo que completas y con el temporizador.</p>`}</section>`;
 }
@@ -5082,7 +5139,7 @@ function planHTML(x, pr) {
   return bits.length ? `<span>${bits.join(' · ')}</span>` : '';
 }
 function taskHTML(x, o = {}) {
-  const cat = catOf(x.cat), c = colorVar(cat.color), late = isLate(x);
+  const cat = catOf(x.cat), c = taskColor(x), late = isLate(x);
   const showDate = x.date && (view === 'hechas' || late || query || (view === 'sinfecha') || (x.parentId && view !== 'semana' && view !== 'hoy'));
   // o.sub: una parte debajo de su tarea (se ve como una tarea más, solo con su nombre); o.kids: la tarea que las tiene, con su flecha
   const parent = x.parentId && !o.sub ? tasks.find(p => p.id === x.parentId) : null;
@@ -5195,6 +5252,7 @@ function reviewBannerHTML() {
 }
 let hoyScrolled = '';
 function render() {
+  subjCache = null;
   renderMain(); fitSleepCharts(); if (!$('#detailSheet').hidden) renderDetails();
   // Al abrir Hoy, la línea de "ahora" queda arriba (una vez por visita)
   const key = view + (hoyEdit ? 'e' : '');
@@ -5212,6 +5270,7 @@ function renderMain() {
   $('#filters').hidden = !catPlace || !(catBarOpen || catFilter !== null);
   if (view !== 'hoy') hoyEdit = false;
   $('#openRewards').hidden = !on('recompensas');
+  $('#fabText').textContent = view === 'habitos' && !query ? 'Nuevo hábito' : view === 'notas' && !query ? 'Nueva nota' : 'Añadir: mañana a las 8 correr';
   $('#fab').setAttribute('aria-label', view === 'habitos' && !query ? 'Nuevo hábito' : view === 'notas' && !query ? 'Nueva nota' : 'Nueva tarea');
   if (innerWidth >= 820) $('#miniCal').innerHTML = miniCalHTML();
   wxRefresh();
@@ -5219,7 +5278,7 @@ function renderMain() {
   const byCat = x => catFilter === null || (view === 'hechas' && !query) || (x.cat || '') === catFilter;
   document.querySelectorAll('#tabs button').forEach(b => {
     const v = b.dataset.view; b.setAttribute('aria-selected', !query && v === view);
-    const badge = b.querySelector('.badge'), n = v === 'hoy' && view !== 'hoy' ? tasks.filter(x => inView(x, 'hoy')).length : 0;
+    const badge = b.querySelector('.badge'), n = v === 'hoy' && view !== 'hoy' ? hoyPending(hoyItems(false)) : 0;
     badge.hidden = !n; badge.textContent = n;
   });
   const hasOrphans = tasks.some(t => !cats.some(c => c.id === t.cat));
@@ -5310,7 +5369,7 @@ $('#list').addEventListener('click', e => {
   else if (act === 'pmonth') { progYM = el.dataset.ym; selectedDay = null; const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'pyear') { const ym = progYM || todayISO().slice(0, 7), y = Number(ym.slice(0, 4)) + Number(el.dataset.d), now = todayISO().slice(0, 7); progYM = `${y}-12` > now && y === Number(now.slice(0, 4)) ? now : `${y}-${y < Number(now.slice(0, 4)) ? '12' : ym.slice(5)}`; selectedDay = null; render(); }
   else if (act === 'shelf') { const k = el.dataset.k; shelf[k].open = null; shelf[k].adding = false; renderShelf(k); openSheet(SHELF[k].sheet); autoCovers(k); }
-  else if (act === 'xtog') { const k = 'hoy-' + el.dataset.k; lsSet(k, lsGet(k) === '1' ? '0' : '1'); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
+  else if (act === 'xtog') { const k = 'hoy-' + el.dataset.k; lsSet(k, el.getAttribute('aria-expanded') === 'true' ? '0' : '1'); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'unfilter') { activeFilter = null; render(); }
   else if (act === 'mood') setMood(el.dataset.k, Number(el.dataset.v));
   else if (act === 'sfmode') { sinfechaMode = el.dataset.m; render(); }
@@ -5341,6 +5400,7 @@ $('#list').addEventListener('click', e => {
   else if (act === 'calgrp') { const k = el.dataset.k; calGroups.has(k) ? calGroups.delete(k) : calGroups.add(k); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'calall') { lsSet('cal-allday', lsGet('cal-allday') === '1' ? '0' : '1'); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'calprev' || act === 'calnext') calNav(act === 'calnext' ? 1 : -1);
+  else if (act === 'calwide') { calSel = el.dataset.d; syncMonth(); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'calgo') { calSel = el.dataset.d; calMode = 'dia'; syncMonth(); $('#scroller').scrollTop = 0; render(); }
   else if (act === 'calmonth') { calSel = el.dataset.d; calMode = 'mes'; syncMonth(); $('#scroller').scrollTop = 0; render(); }
   else if (act === 'gohabits') { view = 'habitos'; $('#scroller').scrollTop = 0; render(); }

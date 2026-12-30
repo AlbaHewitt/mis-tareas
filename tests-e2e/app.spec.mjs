@@ -618,3 +618,35 @@ test('en el móvil no hay textos ni botones que se pisen, en ninguna pantalla', 
   await act('#fab'); await expect(page.locator('#taskSheet')).toHaveClass(/show/); await act('#quickRow [data-q="more"]'); await check('Nueva tarea', '#taskSheet');
   expect(found).toEqual({});
 });
+
+test('Semana en el móvil: el día elegido va ancho y se lee; los demás, con siglas distintas para cada asignatura', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-09T12:40:00+01:00'));
+  await page.evaluate(() => { localStorage.setItem('cal-mode', 'semana');
+    const L = [{ id: 'P1', title: 'Cálculo I', date: '' }, { id: 'P3', title: 'Cálculo III', date: '' }, { id: 'E', title: 'Examen de Cálculo III', date: '2026-12-11', time: '10:00', endTime: '12:00', kind: 'evento' },
+      { id: 'a', title: 'Tema 1: integrales dobles', parentId: 'P1', date: '2026-12-09', time: '10:00', endTime: '11:00' }, { id: 'b', title: 'Tema 2', parentId: 'P3', date: '2026-12-10', time: '10:00', endTime: '11:00' }, { id: 'c', title: 'Tema 3', parentId: 'P1', date: '2026-12-10', time: '12:00', endTime: '13:00' }];
+    localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map((t, i) => ({ cat: 'estudio', done: false, created: i + 1, ...t })))); });
+  await page.reload(); await tab(page, 'semana').click();
+  const blk = id => page.locator(`.cblk[data-id="${id}"]`), color = id => blk(id).evaluate(e => e.style.getPropertyValue('--c'));
+  await expect(blk('a')).toContainText('Cálculo I'); // hoy, ancho
+  await expect(blk('b')).toHaveText('CA3'); await expect(blk('c')).toHaveText('CA1'); await expect(blk('E')).toHaveText('EXA');
+  expect(await color('a')).toBe(await color('c')); expect(await color('b')).toBe(await color('E')); expect(await color('a')).not.toBe(await color('b'));
+  // En los bloques de una hora, la hora no se escribe encima de la rayita de estirar
+  await expect(blk('a').locator('.ctime')).toBeHidden();
+  await page.locator('.cg-day').nth(3).click();
+  await expect(blk('b')).toContainText('Cálculo III'); await expect(blk('a')).toHaveText('CA1');
+  await page.locator('.cg-day.wide').click();
+  await expect(page.locator('.weeknav strong')).toContainText('Jueves, 10');
+});
+
+test('Hoy: lo que ya terminó no sale en rojo y el número de la pestaña es el mismo que el de la pantalla', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-09T12:40:00+01:00'));
+  await page.evaluate(() => { const L = [{ id: 'a', title: 'Clase', date: '2026-12-09', time: '10:00', endTime: '12:00', kind: 'evento' }, { id: 'P', title: 'Lenguajes', date: '' }, { id: 'v', title: 'Llamar al banco', date: '2026-12-08' }];
+    for (let k = 0; k < 4; k++) L.push({ id: 'p' + k, title: 'Parte ' + k, parentId: 'P', date: '2026-12-09' });
+    localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map((t, i) => ({ done: false, created: i + 1, ...t }))));
+    localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'h1', name: 'Leer', freq: 'daily', log: {}, created: 1 }, { id: 'h2', name: 'Gimnasio', freq: 'weekly', target: 2, days: [1, 3], log: {}, created: 2 }, { id: 'h3', name: 'Correr', freq: 'weekly', target: 2, log: {}, created: 3 }])); });
+  await page.reload();
+  await expect(page.locator('.tl2i.late')).toHaveCount(0); await expect(page.locator('.tl2i.past')).toContainText('terminó a las 12:00');
+  await expect(page.locator('.hoyhead')).toContainText('3 por hacer');
+  await expect(page.locator('.hoystrip [data-act=gohabits] b')).toHaveText('2'); // Correr no tiene días fijos: no se da por pendiente
+  await tab(page, 'semana').click(); await expect(tab(page, 'hoy').locator('.badge')).toHaveText('3');
+});

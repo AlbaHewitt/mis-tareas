@@ -8,8 +8,8 @@ MES = {'nov': 11, 'dic': 12, 'ene': 1}
 SUBJ = ['Cálculo III', 'Cálculo I', 'Algorítmica', 'Lenguajes', 'AED', 'GAP', 'Colchón']
 NOMBRE = {'Colchón': 'Colchón: recuperar lo atrasado'}
 NOTAS = {
-  'AED': 'Individual 5: dom 13 dic. Lab 7: vie 18 a dom 20 dic. Teoría 2: lun 18 ene, 10:00. Estudiar de: AED_Apuntes.pdf (cap. 6–12), test_2 de 2025-01, 2025-07 y 2026-01, colección resuelta.',
-  'Cálculo I': 'Entregable 4: vie 18 dic, 9:00. Final (60 %): mié 20 ene, 10:00. Estudiar de: 4-apuntes-calculo-diff.pdf, hoja del tema 4, exam4-sol.pdf; apuntes de los temas 0–3 y 5; exam-final-26-sol.pdf.',
+  'AED': 'Individual 5: entregado. Lab 7: vie 18 a dom 20 dic. Teoría 2: lun 18 ene, 10:00. Estudiar de: AED_Apuntes.pdf (cap. 6–12), test_2 de 2025-01, 2025-07 y 2026-01, colección resuelta.',
+  'Cálculo I': 'Al entregable 4 (vie 18 dic) no vas: todo se juega en el final (60 %), mié 20 ene, 10:00. Estudiar de: 4-apuntes-calculo-diff.pdf, hoja del tema 4, exam4-sol.pdf; apuntes de los temas 0–3 y 5; exam-final-26-sol.pdf.',
   'Algorítmica': 'Examen 2 (MATLAB): lun 21 dic, 15:00. Global: jue 21 ene, 17:00, solo si hace falta. Estudiar de: transparencias y labs de los temas 4 y 5; guía de Algorítmica. Todo en MATLAB.',
   'Cálculo III': 'Examen de todo: vie 8 ene, 10:00 (al control del 14 dic no vas). Estudiar de: apuntes de los temas 1–8, hoja 4, exámenes del primer parcial, parciales 2 de 2025, 2019-20 y 2018-19, cuestiones-vf-parte2.pdf.',
   'GAP': '2.º examen + recuperación de afín: mar 12 ene, 10:00. Estudiar de: guía de GAP y tu primer examen; temas 14–15 y apuntes de proyectiva; examen de enero de 2026.',
