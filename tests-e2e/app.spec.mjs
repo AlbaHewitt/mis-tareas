@@ -61,7 +61,7 @@ test('"Más detalles…" coloca lo escrito en los campos para que no se contradi
 test('lo que lleva bandera se ve siempre en Hoy y se completa con un toque', async ({ page }) => {
   await addTask(page, 'llamar al dentista a las 17');
   await addTask(page, 'hoy estudiar tema 3 !');
-  const row = page.locator('.xlist.flagged');
+  const row = page.locator('.xrow.flagged');
   // La bandera es un icono de líneas, no un emoticono
   await expect(row.locator('svg.ic.flagic')).toHaveCount(1);
   await expect(row).not.toContainText('🚩');
@@ -395,7 +395,7 @@ test('un hábito diario con hora sale en Hoy en su hueco y se marca desde ahí',
   await page.locator('#hSave').click();
   await expect(page.locator('.hab')).toContainText('08:30');
   await tab(page, 'hoy').click();
-  const blk = page.locator('.tl2i', { hasText: 'Meditar' });
+  const blk = page.locator('.hli', { hasText: 'Meditar' });
   await expect(blk).toHaveCount(1);
   await blk.locator('[data-act="hok"]').click();
   const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
@@ -416,11 +416,11 @@ test('un hábito semanal en días concretos y a una hora sale solo esos días', 
   expect([h.freq, h.days, h.target, h.time]).toEqual(['weekly', [other], 1, '19:00']);
   await expect(page.locator('.hab')).toContainText('19:00');
   await tab(page, 'hoy').click();
-  await expect(page.locator('.tl2i', { hasText: 'Gimnasio' })).toHaveCount(0); // hoy no le toca
+  await expect(page.locator('.hli', { hasText: 'Gimnasio' })).toHaveCount(0); // hoy no le toca
   // Si le toca hoy, sale en su hueco
   await page.evaluate(d => { const l = JSON.parse(localStorage.getItem('mis-tareas-habitos')); l[0].days = [d]; localStorage.setItem('mis-tareas-habitos', JSON.stringify(l)); }, dow);
   await page.reload();
-  await expect(page.locator('.tl2i', { hasText: 'Gimnasio' })).toHaveCount(1);
+  await expect(page.locator('.hli', { hasText: 'Gimnasio' })).toHaveCount(1);
 });
 
 const isoOf = (page, off) => page.evaluate(o => { const d = new Date(); d.setDate(d.getDate() + o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, off);
@@ -440,7 +440,7 @@ test('en Hoy, una tarea con partes enseña las de hoy y las atrasadas (no las si
   const g = page.locator('.xrow:not(.sub)', { hasText: 'Lenguajes' });
   await expect(g).toHaveCount(1);
   await expect(g).toContainText('0/2 partes');
-  await expect(page.locator('.xtoggle.late')).toHaveCount(0); // la atrasada va dentro de su grupo
+  await expect(page.locator('.xrow.late')).toHaveCount(0); // la atrasada va dentro de su grupo
   await g.locator('.chev').click();
   const subs = page.locator('.xsub .xrow.sub');
   await expect(subs).toHaveCount(2);
@@ -463,11 +463,11 @@ test('en Hoy, una tarea con partes enseña las de hoy y las atrasadas (no las si
 
 test('si pones la tarea con partes a una hora de hoy, sale a esa hora solo con lo de hoy y lo atrasado', async ({ page }) => {
   await seedParts(page, { date: await isoOf(page, 0), time: '17:00', endTime: '19:00' });
-  const blk = page.locator('.tl2i', { hasText: 'Lenguajes' });
+  const blk = page.locator('.hli', { hasText: 'Lenguajes' });
   await expect(blk).toHaveCount(1);
   await expect(blk).toContainText('0/2 partes');
   await expect(page.locator('#list')).not.toContainText('Tema 3');
-  await expect(page.locator('.xtoggle.late')).toHaveCount(0);
+  await expect(page.locator('.xrow.late')).toHaveCount(0);
 });
 
 test('lo de Estudio de varias horas que ya había se parte en bloques de 1 h (una vez)', async ({ page }) => {
@@ -505,7 +505,7 @@ test('los hábitos de algunos días solo enseñan esos días abajo (semanales y 
   const fin = page.locator('.hab', { hasText: 'Finanzas' });
   await expect(fin.locator('.dots i')).toHaveCount(2);
   await expect(fin).toContainText(`días ${Math.min(otherDom, 28)}, ${Math.max(otherDom, 28)}`);
-  await expect(page.locator('.summary .hint').first()).toHaveText(dom === 28 ? '0 de 2 hábitos' : '0 de 1 hábitos');
+  await expect(page.locator('#todayLabel')).toHaveText(dom === 28 ? '0 de 2 hoy' : '0 de 1 hoy');
   // En el formulario se eligen los días del mes
   await page.locator('.hab', { hasText: 'Finanzas' }).locator('[data-act="hedit"]').click();
   await expect(page.locator('#hMDaysField')).toBeVisible();
@@ -557,7 +557,7 @@ test('en Sin hora, las partes de una misma tarea ese día van juntas y se despli
   await tab(page, 'semana').click();
   const col = page.locator(`.cg-allcol[data-d="${d}"]`);
   await expect(col.locator('.cchip')).toHaveCount(2);
-  await expect(col.locator('.cgrp')).toContainText('2 Cálculo');
+  await expect(col.locator('.cgrp')).toContainText('0/2 Cálculo');
   await col.locator('.cgrp').click();
   await expect(col.locator('.cpart')).toHaveText(['Tema 1', 'Tema 2']);
   await col.locator('.cgrp').click();
@@ -602,7 +602,7 @@ test('en el móvil no hay textos ni botones que se pisen, en ninguna pantalla', 
   const go = v => page.evaluate(v => document.querySelector(`#tabs button[data-view="${v}"]`).click(), v);
   const act = sel => page.evaluate(sel => document.querySelector(sel)?.click(), sel);
   await go('hoy'); await check('Hoy');
-  await act('[data-act="xtog"]'); await act('button[data-act="gopen"]'); await check('Hoy desplegado');
+  await act('.xrow button[data-act="gopen"]'); await check('Hoy desplegado');
   await act('[data-act="hoyedit"]'); await check('Editar hoy'); await act('[data-act="hoyedit"]');
   await go('semana'); await act('[data-act="calmode"][data-m="semana"]'); await check('Semana');
   await act('.cg-tog'); await act('.cgrp'); await check('Semana, sin hora abierto');
@@ -612,14 +612,14 @@ test('en el móvil no hay textos ni botones que se pisen, en ninguna pantalla', 
   await go('sinfecha'); await check('Listas');
   await go('hechas'); await check('Progreso');
   await go('sinfecha'); await act('[data-act="lsel"][data-k="sinfecha"]'); await check('Sin fecha');
-  await act('[data-act="lback"]'); await act('.lrow.subj[data-act="details"]');
+  await act('[data-act="lback"]'); await act('[data-key="crear"]'); await check('Listas, crear'); await act('[data-act="lsel"][data-k="estudio"]'); await check('Estudio'); await act('.lrow.subj[data-act="details"]');
   await expect(page.locator('#detailSheet')).toHaveClass(/show/); await check('Detalle con partes', '#detailSheet');
   await act('#scrim'); await expect(page.locator('#detailSheet')).not.toHaveClass(/show/);
   await act('#fab'); await expect(page.locator('#taskSheet')).toHaveClass(/show/); await act('#quickRow [data-q="more"]'); await check('Nueva tarea', '#taskSheet');
   expect(found).toEqual({});
 });
 
-test('Semana en el móvil: el día elegido va ancho y se lee; los demás, con siglas distintas para cada asignatura', async ({ page }) => {
+test('Semana en el móvil: cada bloque se lee con su nombre, entra entera sin desplazarse y tocando un día se abre', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-09T12:40:00+01:00'));
   await page.evaluate(() => { localStorage.setItem('cal-mode', 'semana');
     const L = [{ id: 'P1', title: 'Cálculo I', date: '' }, { id: 'P3', title: 'Cálculo III', date: '' }, { id: 'E', title: 'Examen de Cálculo III', date: '2026-12-11', time: '10:00', endTime: '12:00', kind: 'evento' },
@@ -627,14 +627,11 @@ test('Semana en el móvil: el día elegido va ancho y se lee; los demás, con si
     localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map((t, i) => ({ cat: 'estudio', done: false, created: i + 1, ...t })))); });
   await page.reload(); await tab(page, 'semana').click();
   const blk = id => page.locator(`.cblk[data-id="${id}"]`), color = id => blk(id).evaluate(e => e.style.getPropertyValue('--c'));
-  await expect(blk('a')).toContainText('Cálculo I'); // hoy, ancho
-  await expect(blk('b')).toHaveText('CA3'); await expect(blk('c')).toHaveText('CA1'); await expect(blk('E')).toHaveText('EXA');
+  await expect(blk('a')).toHaveText('Cálculo I'); await expect(blk('b')).toHaveText('Cálculo III'); await expect(blk('E')).toHaveText('Examen Cálculo III');
+  const w = await page.locator('.cg-col').evaluateAll(l => l.map(e => Math.round(e.getBoundingClientRect().width))); expect(Math.max(...w) - Math.min(...w)).toBeLessThanOrEqual(1);
+  const [body, bar] = [await page.locator('.cg-body').boundingBox(), await page.locator('nav.tabbar').boundingBox()]; expect(body.y + body.height).toBeLessThanOrEqual(bar.y + 1);
   expect(await color('a')).toBe(await color('c')); expect(await color('b')).toBe(await color('E')); expect(await color('a')).not.toBe(await color('b'));
-  // En los bloques de una hora, la hora no se escribe encima de la rayita de estirar
-  await expect(blk('a').locator('.ctime')).toBeHidden();
   await page.locator('.cg-day').nth(3).click();
-  await expect(blk('b')).toContainText('Cálculo III'); await expect(blk('a')).toHaveText('CA1');
-  await page.locator('.cg-day.wide').click();
   await expect(page.locator('.weeknav strong')).toContainText('Jueves, 10');
 });
 
@@ -645,9 +642,9 @@ test('Hoy: lo que ya terminó no sale en rojo y el número de la pestaña es el 
     localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map((t, i) => ({ done: false, created: i + 1, ...t }))));
     localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'h1', name: 'Leer', freq: 'daily', log: {}, created: 1 }, { id: 'h2', name: 'Gimnasio', freq: 'weekly', target: 2, days: [1, 3], log: {}, created: 2 }, { id: 'h3', name: 'Correr', freq: 'weekly', target: 2, log: {}, created: 3 }])); });
   await page.reload();
-  await expect(page.locator('.tl2i.late')).toHaveCount(0); await expect(page.locator('.tl2i.past')).toContainText('terminó a las 12:00');
-  await expect(page.locator('.hoyhead')).toContainText('3 por hacer');
-  await expect(page.locator('.hoystrip [data-act=gohabits] b')).toHaveText('2'); // Correr no tiene días fijos: no se da por pendiente
+  await expect(page.locator('.hli.late')).toHaveCount(0); await expect(page.locator('.hli.past')).toContainText('terminó 12:00');
+  await expect(page.locator('#todayLabel')).toHaveText('mié 9 dic · 3 por hacer');
+  await expect(page.locator('[data-act=gohabits]')).toContainText('0 de 2'); // Correr no tiene días fijos: no se da por pendiente
   await tab(page, 'semana').click(); await expect(tab(page, 'hoy').locator('.badge')).toHaveText('3');
 });
 
@@ -703,4 +700,29 @@ test('Estudio se vacía una sola vez: todo a la papelera (exámenes aparte), el 
   expect((await saved(page)).map(t => t.id).sort()).toEqual(['E', 'c', 'n']); // lo recuperado no se vuelve a vaciar
   await tab(page, 'hechas').click(); await expect(page.locator('.year [data-d="2026-12-05"]')).toHaveClass(/lv1/); // el día estudiado sigue contando
   await tab(page, 'sinfecha').click(); await expect(page.locator('#list')).toContainText('Estudio');
+});
+
+test('Hoy compacto: los huecos libres salen en una línea y, al tocarlos, se pone algo ahí; los hábitos se marcan sin salir', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-09T12:40:00+01:00'));
+  await page.evaluate(() => { const L = [{ id: 'a', title: 'Biblioteca', time: '12:30', endTime: '13:30' }, { id: 'b', title: 'Dentista', time: '17:00', endTime: '17:30' }, { id: 'c', title: 'Correr', time: '17:40', endTime: '18:40' }, { id: 'x', title: 'Hecha uno', time: '08:00', endTime: '09:00', done: true, doneAt: 1 }, { id: 'y', title: 'Hecha dos', time: '09:00', endTime: '10:00', done: true, doneAt: 1 }];
+    for (let k = 0; k < 9; k++) L.push({ id: 's' + k, title: 'Suelta ' + k });
+    localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map((t, i) => ({ date: '2026-12-09', done: false, created: i + 1, ...t }))));
+    localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'h', name: 'Leer', freq: 'daily', log: {}, created: 1 }])); });
+  await page.reload();
+  await expect(page.locator('.hli.now')).toContainText('quedan 50 min');
+  await expect(page.locator('.hgap')).toHaveCount(1); await expect(page.locator('.hgap')).toContainText('3 h 30 min libres'); // 10 minutos entre dos cosas no es un hueco
+  await expect(page.locator('.hli.done')).toHaveCount(0); await page.locator('.hold').click(); await expect(page.locator('.hli.done')).toHaveCount(2);
+  await expect(page.locator('.xlist .xrow')).toHaveCount(6); await page.getByRole('button', { name: 'Ver las 9' }).click(); await expect(page.locator('.xlist .xrow')).toHaveCount(9);
+  await page.locator('.hh1', { hasText: 'Leer' }).click(); await expect(page.locator('[data-act=gohabits]')).toContainText('1 de 1');
+  await page.locator('.hgap').click(); await expect(page.locator('#taskSheet')).toHaveClass(/show/);
+  await expect(page.locator('#time')).toHaveValue('13:30'); await expect(page.locator('#endTime')).toHaveValue('14:30'); await expect(page.locator('#date')).toHaveValue('2026-12-09');
+});
+
+test('Listas: lo suelto se completa desde el bloque grande, y Crear enseña proyecto y lista', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('mis-tareas-v1', JSON.stringify([1, 2, 3, 4].map(i => ({ id: 't' + i, title: 'Idea ' + i, date: '', done: false, created: i })))));
+  await page.reload(); await tab(page, 'sinfecha').click();
+  await expect(page.locator('.lbrow')).toHaveCount(3); await expect(page.locator('.lbh')).toContainText('4');
+  await page.getByRole('button', { name: 'Completar: Idea 1' }).click();
+  await expect.poll(async () => (await saved(page)).find(t => t.id === 't1').done).toBe(true); await expect(page.locator('.lbh')).toContainText('3');
+  await page.locator('[data-key="crear"]').click(); await page.locator('[data-act="pnew"]').click(); await expect(page.locator('#projSheet')).toHaveClass(/show/);
 });
