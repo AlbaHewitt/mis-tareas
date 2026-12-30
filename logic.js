@@ -1,5 +1,5 @@
-// Lógica pura de la app (sin pantalla ni base de datos): fechas, repeticiones, puntos,
-// hábitos, sueño y niveles. Se usa en app.js y se prueba en tests/.
+// Lógica pura de la app (sin pantalla ni base de datos): fechas, repeticiones,
+// hábitos y sueño. Se usa en app.js y se prueba en tests/.
 
 export const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 export const DAY_LETTER = { 1: 'L', 2: 'M', 3: 'X', 4: 'J', 5: 'V', 6: 'S', 0: 'D' };
@@ -91,12 +91,8 @@ export function repeatLabel(t) {
 }
 
 export const durationMin = t => t.date && t.time && t.endTime ? ((toMin(t.endTime) - toMin(t.time) + 1440) % 1440) || null : null;
-// Puntos: los que pongas a mano; si no, la duración (hora inicio–fin) o los minutos; si no hay nada, 10
-export const autoPoints = t => durationMin(t) || (Number(t.minutes) > 0 ? Math.round(Number(t.minutes)) : 10);
-export const taskPoints = t => t.points !== null && t.points !== undefined && t.points !== '' ? Number(t.points) : autoPoints(t);
 export const isLate = x => !x.done && x.date && x.date < todayISO();
 
-export const habitPoints = h => Number(h.minutes) > 0 ? Math.round(Number(h.minutes)) : 10;
 export const habitOK = (h, d) => (h.log[d] || 0) === 1;
 export const weekCount = (h, mon) => { let n = 0; for (let i = 0; i < 7; i++) if (habitOK(h, addDays(mon, i))) n++; return n; };
 // Hábitos que se cumplen unas veces por semana, mes o año: inicio del periodo y veces cumplidas en él
@@ -145,10 +141,6 @@ export function judgeSleep(h, day, bed, wake) {
 }
 
 export const nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-
-export const LEVEL_NAMES = ['Principiante', 'Aprendiz', 'Constante', 'Organizada', 'Enfocada', 'Disciplinada', 'Imparable', 'Experta', 'Maestra', 'Leyenda'];
-export const levelStart = L => 50 * L * (L - 1);
-export function levelOf(xp) { let L = 1; while (levelStart(L + 1) <= xp) L++; return L; }
 
 // ---------- Número de la semana (ISO: la semana que contiene el jueves) ----------
 export function isoWeek(iso) {

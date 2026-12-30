@@ -36,7 +36,7 @@ function sample(now) {
   return { v: 1, hoy, dias: {
     [hoy]: [['08:00', '09:00', 'Correr', '#d9480f', 0, 0], ['17:00', '18:00', 'Dentista', '#c2255c', 0, 0], ['', '', 'Estudiar tema 3', '#1971c2', 0, 1], ['', '', 'Comprar pan', '#2b8a3e', 1, 0]],
     [manana]: [['09:00', '', 'Examen', '#1971c2', 0, 1]],
-  }, atrasadas: 2, habitos: ['Leer', 'Meditar'], puntos: 10, objetivo: 100 };
+  }, atrasadas: 2, habitos: ['Leer', 'Meditar'] };
 }
 
 test('grande: cabecera con hechas/total, bandera primero, lo pasado y el pie', async () => {

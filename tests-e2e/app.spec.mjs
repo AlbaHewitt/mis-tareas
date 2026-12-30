@@ -18,6 +18,8 @@ let errors;
 test.beforeEach(async ({ page }) => {
   errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  // El vaciado de Estudio (una sola vez) tiene su propia prueba: en las demás ya está hecho
+  if (!/^Estudio se vacía/.test(test.info().title)) await page.addInitScript(() => { if (!localStorage.getItem('mis-tareas-prefs')) localStorage.setItem('mis-tareas-prefs', JSON.stringify({ estudioVacio: true, welcomed: true })); });
   await page.goto('/');
   await expect(page.locator('#syncText')).toHaveText('Solo en este dispositivo');
 });
@@ -108,7 +110,7 @@ test('Hábitos: los de ejemplo se crean y se marcan', async ({ page }) => {
   await page.locator('[data-act="hseed"]').click();
   const first = page.locator('#list [data-act="hok"]').first();
   await first.click();
-  await expect(page.locator('#toastText .ic')).toHaveCount(1);
+  await expect(page.locator('#toastText')).toContainText('Hecho: ');
   await expect(page.locator('#toastText')).not.toContainText('⭐');
 });
 
@@ -163,7 +165,7 @@ test('importar un plan de estudio cambia las tareas de estudio pendientes por la
   expect((await saved(page)).find(t => t.title === 'Examen de GAP')).toMatchObject({ cat: 'estudio', date: '2030-01-12', time: '10:00' });
 });
 
-test('tarea con tiempo estimado (1 ⭐ por minuto) y categoría en un menú', async ({ page }) => {
+test('tarea con tiempo estimado y categoría en un menú', async ({ page }) => {
   await page.locator('#fab').click();
   await page.locator('#title').fill('hoy leer el tema 2');
   await page.locator('#quickRow [data-q="more"]').click();
@@ -181,7 +183,7 @@ test('tarea con tiempo estimado (1 ⭐ por minuto) y categoría en un menú', as
   const t = (await saved(page)).find(x => x.title === 'Leer el tema 2');
   expect(t).toMatchObject({ cat: 'casa', minutes: 90, kind: 'tarea' });
   await page.getByRole('button', { name: 'Completar: Leer el tema 2' }).click();
-  await expect(page.locator('#toastText')).toContainText('90');
+  await expect(page.locator('#toastText')).toHaveText('Hecha: Leer el tema 2');
 });
 
 test('evento: hora de inicio y de fin exactas, sin "Sin fecha" ni bandera', async ({ page }) => {
@@ -203,7 +205,7 @@ test('evento: hora de inicio y de fin exactas, sin "Sin fecha" ni bandera', asyn
   expect(t).toMatchObject({ kind: 'evento', time: '16:00', endTime: '16:45', minutes: null });
 });
 
-test('los bloques del plan de estudio importados cuentan sus horas: 1 ⭐ por minuto', async ({ page }) => {
+test('los bloques del plan de estudio importados cuentan sus horas', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('mis-tareas-v1', JSON.stringify([{ id: 'p1', title: 'Algorítmica (2 h): Tema 4', cat: 'estudio', date: '2030-01-07', done: false }])));
   await page.reload();
   await expect.poll(async () => (await saved(page))[0].minutes).toBe(120);
@@ -223,7 +225,7 @@ test('una tarea nueva empieza vacía: sin fecha, sin categoría y sin tiempo', a
   expect((await saved(page))[0]).toMatchObject({ title: 'Llamar a la abuela', date: '', cat: '', minutes: null, flag: false });
 });
 
-test('importar un plan con partes: cada asignatura es una tarea y cada día una parte de 60 ⭐ por hora', async ({ page }) => {
+test('importar un plan con partes: cada asignatura es una tarea y cada día una parte con su tiempo', async ({ page }) => {
   await addTask(page, 'repasar apuntes #estudio');
   await page.evaluate(() => document.querySelector('#openIO').click());
   const csv = '﻿Título;Parte de;Fecha;Hora;Fin;Categoría;Tipo;Minutos;Notas\n'
@@ -315,8 +317,6 @@ test('apuntar algo que hiciste otro día: cuenta en ese día y a esa hora', asyn
   const t = (await saved(page)).find(x => x.title === 'Correr 5 km');
   expect(t).toMatchObject({ done: true, date: day, ptsDay: day, time: '18:00' });
   expect(await page.evaluate(ms => new Date(ms).getHours(), t.doneAt)).toBe(19); // la hora vista desde la app (Madrid)
-  const pts = await page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-puntos')).days);
-  expect(pts[day]).toBe(t.pts);
 });
 
 // Mantener pulsada una fila y llevarla encima de otra (como con el dedo)
@@ -611,8 +611,8 @@ test('en el móvil no hay textos ni botones que se pisen, en ninguna pantalla', 
   await go('habitos'); await check('Hábitos');
   await go('sinfecha'); await check('Listas');
   await go('hechas'); await check('Progreso');
-  await go('sinfecha'); await act('[data-act="lsel"][data-k="sinfecha"]');
-  await page.evaluate(() => [...document.querySelectorAll('li.task')].find(l => l.textContent.includes('Cálculo III'))?.querySelector('[data-act="details"]')?.click());
+  await go('sinfecha'); await act('[data-act="lsel"][data-k="sinfecha"]'); await check('Sin fecha');
+  await act('[data-act="lback"]'); await act('.lrow.subj[data-act="details"]');
   await expect(page.locator('#detailSheet')).toHaveClass(/show/); await check('Detalle con partes', '#detailSheet');
   await act('#scrim'); await expect(page.locator('#detailSheet')).not.toHaveClass(/show/);
   await act('#fab'); await expect(page.locator('#taskSheet')).toHaveClass(/show/); await act('#quickRow [data-q="more"]'); await check('Nueva tarea', '#taskSheet');
@@ -649,4 +649,58 @@ test('Hoy: lo que ya terminó no sale en rojo y el número de la pestaña es el 
   await expect(page.locator('.hoyhead')).toContainText('3 por hacer');
   await expect(page.locator('.hoystrip [data-act=gohabits] b')).toHaveText('2'); // Correr no tiene días fijos: no se da por pendiente
   await tab(page, 'semana').click(); await expect(tab(page, 'hoy').locator('.badge')).toHaveText('3');
+});
+
+test('sin puntos, niveles, premios ni estimado vs real en ninguna pantalla', async ({ page }) => {
+  await page.evaluate(() => { localStorage.setItem('mis-tareas-puntos', JSON.stringify({ goal: 100, days: { '2026-12-01': 300 }, focus: {} }));
+    localStorage.setItem('mis-tareas-v1', JSON.stringify([{ id: 'a', title: 'Correr', cat: 'entreno', date: '', minutes: 30, focus: 45, points: 80, pts: 80, done: true, doneAt: Date.now(), created: 1 }, { id: 'b', title: 'Otra', cat: 'casa', date: '', points: 20, minutes: 20, done: false, created: 2 }])); });
+  await page.reload();
+  for (const v of ['hoy', 'semana', 'habitos', 'sinfecha', 'hechas']) { await tab(page, v).click(); await expect(page.locator('.inner').first()).not.toContainText(/⭐|punto|nivel \d|logro|estimado vs/i); }
+  await expect(page.locator('#points, #ptsToday, #goalSheet, #rewardSheet, #openGoal, #openRewards')).toHaveCount(0);
+  await page.evaluate(() => document.querySelector('[data-act="monthsum"]').click());
+  await expect(page.locator('#monthBody')).toContainText('tipos al día'); await expect(page.locator('#monthBody')).not.toContainText(/puntos|objetivo|undefined|NaN/);
+});
+
+test('el año: el color de cada día va por cuántos tipos de cosas hiciste', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-09T12:40:00+01:00'));
+  await page.evaluate(() => { const at = d => +new Date(d + 'T12:00:00+01:00');
+    const L = [['entreno', '2026-12-07'], ['estudio', '2026-12-07'], ['casa', '2026-12-07'], ['casa', '2026-12-08'], ['casa', '2026-12-08']];
+    localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map(([cat, d], i) => ({ id: 't' + i, title: 'T' + i, cat, date: d, done: true, doneAt: at(d), ptsDay: d, created: i + 1 }))));
+    localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'h', name: 'Leer', freq: 'daily', log: { '2026-12-07': 1 }, created: 1, order: at('2026-12-01') },
+      { id: 'r', name: 'Mañana', kind: 'routine', steps: [{ id: 's1', text: 'Agua', time: '08:00' }, { id: 's2', text: 'Ducha', time: '08:10' }], stepsDone: { '2026-12-07': ['s1'] }, log: {}, created: 1, order: at('2026-12-01') }])); });
+  await page.reload(); await tab(page, 'hechas').click();
+  const day = d => page.locator(`.year [data-d="${d}"]`);
+  await expect(day('2026-12-07')).toHaveClass(/lv5/); await expect(day('2026-12-08')).toHaveClass(/lv1/); await expect(day('2026-12-09')).toHaveClass(/lv0/);
+  await day('2026-12-07').click();
+  await expect(page.locator('#dayDetail')).toContainText('5 tipos'); await expect(page.locator('#dayDetail')).toContainText('Rutinas');
+});
+
+test('Sin fecha: no sale lo que tiene fecha, tampoco una tarea grande con partes con fecha; y la flecha de volver sigue a la vista al bajar', async ({ page }) => {
+  await page.evaluate(() => { const L = [{ id: 'P', title: 'Grande con fechas', date: '' }, { id: 'p1', title: 'Parte uno', parentId: 'P', date: '2030-01-01' }, { id: 'Q', title: 'Grande sin fechas', date: '' }, { id: 'q1', title: 'Parte libre', parentId: 'Q', date: '' },
+      { id: 'D', title: 'Con día', date: '2030-01-02' }, { id: 'd1', title: 'Parte de con día', parentId: 'D', date: '' }];
+    for (let i = 0; i < 40; i++) L.push({ id: 'x' + i, title: 'Suelta ' + i, date: '' });
+    localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map((t, i) => ({ cat: 'casa', done: false, created: i + 1, ...t })))); });
+  await page.reload(); await tab(page, 'sinfecha').click(); await page.locator('[data-act="lsel"][data-k="sinfecha"]').click();
+  await expect(page.locator('#list')).toContainText('Grande sin fechas'); await expect(page.locator('#list')).toContainText('Suelta 39');
+  for (const t of ['Grande con fechas', 'Parte uno', 'Con día', 'Parte de con día']) await expect(page.locator('#list')).not.toContainText(t);
+  await page.locator('#scroller').evaluate(e => { e.scrollTop = e.scrollHeight; });
+  const back = page.locator('[data-act="lback"]'); await expect(back).toBeInViewport({ ratio: 1 });
+  expect((await back.boundingBox()).y).toBeLessThan(20);
+  await back.click(); await expect(page.locator('#viewTitle')).toHaveText('Listas');
+});
+
+test('Estudio se vacía una sola vez: todo a la papelera (exámenes aparte), el resto no se toca y se puede recuperar', async ({ page }) => {
+  await page.evaluate(() => { const L = [{ id: 'P', title: 'Cálculo III', cat: 'estudio', date: '' }, { id: 'p1', title: 'Tema 1', cat: 'estudio', parentId: 'P', date: '2026-12-05', done: true, doneAt: 1796500000000, ptsDay: '2026-12-05' }, { id: 'p2', title: 'Tema 2', cat: 'estudio', parentId: 'P', date: '2030-01-05' },
+      { id: 'E', title: 'Examen de GAP', cat: 'estudio', kind: 'evento', date: '2030-01-12', time: '10:00' }, { id: 'c', title: 'Fregar', cat: 'casa', date: '' }, { id: 'n', title: 'Nueva de estudio', cat: 'estudio', date: '', created: 1900000000000 }];
+    localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map((t, i) => ({ done: false, created: i + 1, ...t })))); });
+  await page.evaluate(() => localStorage.removeItem('mis-tareas-prefs')); await page.reload();
+  await expect.poll(async () => (await saved(page)).map(t => t.id).sort()).toEqual(['c', 'n']);
+  const trash = await page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-trash')).map(r => [r.title, JSON.parse(r.data).length]));
+  expect(trash).toEqual([['Estudio: exámenes y clases (1)', 1], ['Estudio: tareas (3)', 3]]);
+  await page.evaluate(() => document.querySelector('#openTrash').click());
+  await page.locator('#trashBody .lrow, #trashBody > .lrows > *').filter({ hasText: 'exámenes' }).locator('[data-tr="back"]').click();
+  await page.reload(); await page.waitForTimeout(300);
+  expect((await saved(page)).map(t => t.id).sort()).toEqual(['E', 'c', 'n']); // lo recuperado no se vuelve a vaciar
+  await tab(page, 'hechas').click(); await expect(page.locator('.year [data-d="2026-12-05"]')).toHaveClass(/lv1/); // el día estudiado sigue contando
+  await tab(page, 'sinfecha').click(); await expect(page.locator('#list')).toContainText('Estudio');
 });

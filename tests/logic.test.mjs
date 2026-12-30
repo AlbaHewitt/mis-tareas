@@ -36,15 +36,6 @@ test('repeticiones: un día concreto de cada mes', () => {
   L.alignStart(w); assert.equal(w.date, '2026-11-09');
 });
 
-test('puntos: a mano, duración, minutos o 10', () => {
-  assert.equal(L.taskPoints({ points: 0 }), 0);
-  assert.equal(L.taskPoints({ points: 7, minutes: 40 }), 7);
-  assert.equal(L.taskPoints({ date: today, time: '18:00', endTime: '19:30' }), 90);
-  assert.equal(L.taskPoints({ date: today, time: '23:00', endTime: '01:00' }), 120); // pasa de medianoche
-  assert.equal(L.taskPoints({ minutes: 40 }), 40);
-  assert.equal(L.taskPoints({}), 10);
-});
-
 test('hábitos: racha diaria, semanal y récord', () => {
   const h = { kind: 'build', freq: 'daily', log: { [d(-2)]: 1, [d(-1)]: 1, [today]: 1, [d(-5)]: 1 } };
   assert.equal(L.habitStreak(h), 3);
@@ -76,14 +67,6 @@ test('sueño: hora de acostarse, de levantarse y horas dormidas', () => {
   assert.ok(tarde.fails.includes('te acostaste tarde'));
   assert.equal(L.judgeSleep(h, sabado, '23:30', '08:10').ok, true); // fin de semana: hasta las 8:15
   assert.equal(L.judgeSleep(h, lunes, '23:30', '08:10').ok, false);
-});
-
-test('niveles: umbrales y nivel según puntos', () => {
-  assert.equal(L.levelStart(2), 100);
-  assert.equal(L.levelOf(0), 1);
-  assert.equal(L.levelOf(99), 1);
-  assert.equal(L.levelOf(100), 2);
-  assert.equal(L.levelOf(1000), 5);
 });
 
 test('textos: duración, etiquetas y repetición', () => {

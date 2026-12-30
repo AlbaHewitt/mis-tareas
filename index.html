@@ -338,10 +338,9 @@
   .pickbtn.static { cursor: default; font-weight: 400; }
   #repeatOpts { gap: 12px; }
   .partadd { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-  .partrow { display: grid; grid-template-columns: auto auto 1fr auto 3.2em auto; gap: 6px; align-items: center; }
+  .partrow { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 6px; align-items: center; }
   .partrow .grip { cursor: grab; touch-action: none; color: var(--muted); padding: 6px 2px; letter-spacing: -2px; user-select: none; -webkit-user-select: none; }
   .partrow.dragging { opacity: .6; }
-  .partrow .inp.pts { padding: 8px 4px; text-align: center; }
   .partrow .box { width: 26px; height: 26px; border-radius: 7px; border: 2px solid var(--border); background: transparent; display: grid; place-items: center; padding: 0; }
   .partrow .box svg { width: 14px; height: 14px; opacity: 0; }
   .partrow .box[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
@@ -370,13 +369,8 @@
   .nextweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
   .nextweek div { background: var(--sunken); border-radius: 10px; padding: 6px 2px; text-align: center; font-size: 12px; color: var(--muted); display: grid; gap: 2px; }
   .nextweek b { font: 700 18px var(--f-display); color: var(--text); }
-  .rwrow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; background: var(--sunken); border-radius: 12px; padding: 8px 8px 8px 12px; }
-  .rwrow .n { font-weight: 700; overflow-wrap: anywhere; }
-  .rwrow .c { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .rwrow .btn[disabled] { opacity: .45; }
   .rwhist { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--muted); padding: 2px 4px; }
 
-  .ptsbtn { border: 0; background: color-mix(in srgb, var(--k-amarillo) 22%, transparent); color: var(--text); font-weight: 700; font-size: 13px; border-radius: 99px; padding: 2px 9px; font-variant-numeric: tabular-nums; }
 
   /* Hábitos */
   .habs { display: grid; gap: 6px; }
@@ -1166,7 +1160,7 @@
   .ncard.locked { background: var(--sunken); }
   #noteLock.on { background: var(--accent-soft); }
   /* v28 */
-  @media (min-width: 1000px) { body[data-view="hechas"] #list { columns: 2; column-gap: 20px; } body[data-view="hechas"] #list > * { break-inside: avoid; } body[data-view="hechas"] #list > .hableft { column-span: all; } }
+  .prog2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
   .moreopts { border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; }
   .moreopts summary { font-weight: 700; cursor: pointer; } .moreopts summary span { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 4px; }
   .moreinner { display: grid; gap: 14px; margin-top: 12px; }
@@ -1199,7 +1193,6 @@
   .xtoggle.late { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); } .xtoggle.late b { color: var(--danger); }
   .xtoggle + .xlist, .xtoggle + .latebar { margin-bottom: 10px; }
   .pyear { border: 0; background: none; color: var(--muted); font-size: 20px; padding: 0 8px; } .pyear:disabled { opacity: .25; }
-  #ptsToday small { font-weight: 600; opacity: .75; }
   #catBtn.on { background: var(--accent-soft); color: var(--accent); }
   .lcards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lcard { padding: 10px; } .lcard b { font-size: 22px; } .lcard > span:last-child { font-size: 13px; }
@@ -1214,7 +1207,6 @@
   h1 { font-size: 30px; }
   .sub { font-size: 15px; }
   .iconbtn { background: transparent; }
-  .ptsbtn { background: transparent; color: var(--muted); padding: 2px 0; }
   h2.group, .hgroup > summary.group { font: 700 18px/1.25 var(--f-display); color: var(--text); margin: 24px 0 4px; }
   h2.group > span:not(:first-child), .hgroup > summary.group > span:last-child { font: 400 15px var(--f-body); color: var(--muted); align-self: center; }
   h2.group > .btn { color: var(--accent); margin-right: -12px; }
@@ -1302,6 +1294,20 @@
   .shoplist { gap: 0; } .shoprow { border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding: 11px 0; }
   .trow { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding: 8px 0; }
   .crow { background: transparent; }
+  /* Volver: la flecha se queda arriba aunque bajes por la página */
+  .lhead { position: sticky; top: -8px; z-index: 8; justify-content: flex-start; min-height: 48px; margin: 0 0 4px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .lhead .btn.small { color: var(--accent); font-size: 16px; min-height: 44px; margin: 0; padding: 0 12px 0 0; flex: none; }
+  .lhead b { font: 700 16px var(--f-display); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: auto; }
+  .lrow.subj small.when { grid-column: 3 / 5; }
+  /* El año: de 0 a 5 tipos de cosas en el día */
+  .pcard[data-pc=progreso][data-mode=shade] i.lv1 { background: color-mix(in srgb, var(--g, var(--k-verde)) 26%, var(--sunken)); }
+  .pcard[data-pc=progreso][data-mode=shade] i.lv2 { background: color-mix(in srgb, var(--g, var(--k-verde)) 43%, var(--sunken)); }
+  .pcard[data-pc=progreso][data-mode=shade] i.lv3 { background: color-mix(in srgb, var(--g, var(--k-verde)) 61%, var(--sunken)); }
+  .pcard[data-pc=progreso][data-mode=shade] i.lv4 { background: color-mix(in srgb, var(--g, var(--k-verde)) 80%, var(--sunken)); }
+  i.lv5 { background: var(--g, var(--k-verde)); }
+  .pcard[data-mode=custom] i.lv5 { background: var(--l5); }
+  .pcard[data-mode=rev] i.lv5 { background: color-mix(in srgb, var(--g, var(--k-verde)) 4%, var(--sunken)); outline: 1px solid color-mix(in srgb, var(--g, var(--k-verde)) 40%, transparent); outline-offset: -1px; }
+  .pcard[data-mode=rainbow] i.lv5 { background: #4263eb; }
   /* Agenda */
   .calbar { gap: 4px; margin-bottom: 2px; }
   .calbar .segs { background: transparent; padding: 0; gap: 18px; border-radius: 0; }
@@ -1370,7 +1376,7 @@
       <header class="top">
         <div>
           <h1 id="viewTitle">Hoy</h1>
-          <div class="sub"><span class="d" id="todayLabel"></span><button class="ptsbtn" id="ptsToday" data-goal type="button">⭐ 0</button><span class="sync" id="sync"><i></i><span id="syncText">Cargando…</span></span></div>
+          <div class="sub"><span class="d" id="todayLabel"></span><span class="sync" id="sync"><i></i><span id="syncText">Cargando…</span></span></div>
         </div>
         <div class="hbtns">
           <button class="iconbtn" id="catBtn" aria-label="Filtrar por categoría" aria-pressed="false" hidden>
@@ -1478,16 +1484,13 @@
     <div class="grid2">
       <label class="field" id="remindField"><span class="label">Aviso</span>
         <select class="inp" id="remind"><option value="">Sin aviso</option><option value="0">A la hora</option><option value="10">10 min antes</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 día antes</option></select></label>
-      <label class="field"><span class="label">Puntos ⭐</span>
-        <input class="inp" type="number" id="points" inputmode="numeric" min="0" max="1000" placeholder="auto"></label>
     </div>
-    <p class="hint" id="pointsHint"></p>
     <textarea class="inp" id="notes" placeholder="Notas" aria-label="Notas"></textarea>
     </div></details>
     <details class="moreopts" id="partsField"><summary>Partes <span id="partsCount"></span> <span class="hint">(divide la tarea en trozos)</span></summary><div class="moreinner">
       <p class="hint">Divide la tarea en partes: cada una sale como una tarea normal el día que le toca, y aquí ves cuántas llevas.</p>
       <div class="sublist" id="partList"></div>
-      <p class="hint" id="partsHint" hidden>⋮⋮ arrastra para ordenar. En gris, los puntos de cada parte: lo proporcional al total de ⭐ de la tarea. Escribe otro número si una parte lleva más tiempo.</p>
+      <p class="hint" id="partsHint" hidden>⋮⋮ arrastra para ordenar.</p>
       <div class="partadd"><input class="inp" type="text" id="partNew" placeholder="Nueva parte" aria-label="Nueva parte" enterkeyhint="enter"><button type="button" class="btn" id="partAdd">Añadir</button></div>
       <details class="box-card" id="splitBox">
         <summary>Repartir en varias partes</summary>
@@ -1593,12 +1596,10 @@
     <div class="sheet-head"><h3>Personalizar</h3><button type="button" class="btn ghost" data-back>Atrás</button></div>
     <div class="menu">
       <button type="button" id="openLook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>Apariencia<span class="go">›</span></button>
-      <button type="button" id="openGoal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Puntos y objetivos<span class="go">›</span></button>
       <button type="button" id="openCalPrefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario y tiempo<span class="go">›</span></button>
       <button type="button" id="openCats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 12 22l-9-9V4h9z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>Categorías<span class="go">›</span></button>
       <button type="button" id="openSections"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Qué se ve<span class="go">›</span></button>
       <button type="button" id="openTpl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Plantillas<span class="go">›</span></button>
-      <button type="button" id="openRewards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/></svg>Recompensas<span class="go">›</span></button>
     </div>
   </div>
 </div>
@@ -1715,7 +1716,6 @@
       <span class="label">Pasos</span>
       <div class="sublist" id="hSteps"></div>
       <button type="button" class="btn" id="hStepAdd">+ Añadir paso</button>
-      <p class="hint">Cada paso vale los minutos hasta el siguiente (máximo 60 ⭐); el último, 10.</p>
     </div>
     <div class="box-card" id="hSleepFields" hidden>
       <div class="grid2">
@@ -1739,34 +1739,14 @@
     <p class="hint" id="hTimeHint">Con hora, sale en Hoy y en la Agenda en su hueco, y lo marcas desde ahí.</p>
     <div class="grid2" id="hQtyField"><label class="field"><span class="label">Cuántos al día</span><input class="inp" type="number" id="hQty" inputmode="numeric" min="2" max="1000000" placeholder="Opcional (p. ej. 8)"></label>
       <label class="field"><span class="label">De qué</span><input class="inp" type="text" id="hUnit" maxlength="20" placeholder="p. ej. vasos" autocomplete="off"></label></div>
-    <details class="moreopts"><summary>Más opciones <span>(puntos)</span></summary><div class="moreinner">
-    <label class="field"><span class="label" id="hMinLabel">Minutos (= puntos al cumplirlo)</span>
+    <div id="hMinField">
+    <label class="field"><span class="label">Minutos que dura</span>
       <input class="inp" type="number" id="hMin" inputmode="numeric" min="1" max="240" value="10"></label>
-    </div></details>
+    </div>
     <button class="btn primary block" type="submit" id="hSave">Crear hábito</button>
     <button class="btn danger block" type="button" id="hDelete" hidden>Borrar hábito</button>
   </div>
 </form>
-
-<!-- Hoja: puntos -->
-<div class="sheet" id="goalSheet" hidden>
-  <div class="grab"></div>
-  <div class="inner">
-    <div class="sheet-head"><h3>Puntos</h3><button type="button" class="btn ghost" data-close>Cerrar</button></div>
-    <ul class="steps" style="list-style:disc">
-      <li><b>Tareas:</b> 1 punto por cada minuto que dura (campo “Minutos”). Si no tiene minutos, 10 puntos.</li>
-      <li><b>Rato de casa:</b> los minutos de cada tarea que hagas.</li>
-      <li><b>Hábitos:</b> sus minutos cada vez que lo cumples, o cada día que evitas uno de los que quieres dejar.</li>
-      <li>Si desmarcas algo, se restan sus puntos.</li>
-    </ul>
-    <form class="box-card" id="goalForm">
-      <h4>Objetivo diario</h4>
-      <input class="inp" type="number" id="goalInput" inputmode="numeric" min="10" max="2000" step="10" aria-label="Puntos al día">
-      <p class="okmsg" id="goalMsg" hidden></p>
-      <button class="btn primary" type="submit">Guardar objetivo</button>
-    </form>
-  </div>
-</div>
 
 <!-- Hoja: plantillas -->
 <div class="sheet" id="repDelSheet" hidden>
@@ -1781,7 +1761,7 @@
   <div class="grab"></div>
   <div class="inner">
     <div class="sheet-head"><h3>Plantillas</h3><button type="button" class="btn ghost" data-back="#prefSheet">Atrás</button></div>
-    <p class="hint">Para crear una, abre una tarea (con sus partes, horas, puntos…) y pulsa “Guardar como plantilla”. Al crear una tarea nueva, toca la plantilla arriba del todo y se rellena sola; las partes se colocan según la fecha que elijas.</p>
+    <p class="hint">Para crear una, abre una tarea (con sus partes, horas…) y pulsa “Guardar como plantilla”. Al crear una tarea nueva, toca la plantilla arriba del todo y se rellena sola; las partes se colocan según la fecha que elijas.</p>
     <div class="sublist" id="tplList"></div>
   </div>
 </div>
@@ -1830,7 +1810,7 @@
         <li><b>Listas:</b> Sin fecha, Con bandera, la Compra, Libros, Películas, tus proyectos, listas inteligentes y etiquetas.</li>
         <li><b>Partes:</b> divide algo grande (un examen) en partes repartidas por días; las del mismo día salen juntas.</li>
         <li><b>Hábitos:</b> para hacer (también contando: 8 vasos…), para dejar y rutinas con horario.</li>
-        <li><b>Progreso:</b> metas del año, tiempo dedicado y tu progreso por meses y semanas. Cada cosa que haces da ⭐.</li>
+        <li><b>Progreso:</b> metas del año, tiempo dedicado y tu progreso por meses y semanas.</li>
         <li><b>En ⋯:</b> avisos, personalizar (y “Qué se ve”), traer y llevar tus cosas, la papelera y la cuenta.</li>
       </ul>
     </details>
@@ -1851,8 +1831,8 @@
       <div><span>☀️</span><p><b>Hoy</b> es tu día en una línea de horas. Toca el círculo para completar algo y la tarea para ver sus detalles.</p></div>
       <div><span>🔥</span><p><b>Hábitos</b> para cumplir, para dejar, tu sueño y tus rutinas, con rachas.</p></div>
       <div><span>📋</span><p><b>Listas</b> (sin fecha, con bandera 🚩, la compra y tus proyectos). Mantén pulsada una tarea para ver más opciones.</p></div>
-      <div><span>⭐</span><p>Cada cosa que haces da <b>puntos</b> y en <b>Progreso</b> ves tus semanas y tus rachas.</p></div>
-      <div><span>⚙️</span><p>¿Te motiva jugar? En <b>Ajustes (la rueda de arriba) → Personalizar → Qué se ve</b> enciendes niveles, logros y premios. Y apagas lo que no uses.</p></div>
+      <div><span>⭐</span><p>En <b>Progreso</b> ves tus semanas, tus rachas y cuántos tipos de cosas haces cada día.</p></div>
+      <div><span>⚙️</span><p>En <b>Ajustes (la rueda de arriba) → Personalizar → Qué se ve</b> apagas lo que no uses.</p></div>
     </div>
     <button class="btn primary block" type="button" id="welcomeDone">Empezar</button>
   </div>
@@ -1889,26 +1869,6 @@
   <div class="inner" id="reviewBody"></div>
 </div>
 
-<!-- Hoja: recompensas -->
-<div class="sheet" id="rewardSheet" hidden>
-  <div class="grab"></div>
-  <div class="inner">
-    <div class="sheet-head"><h3>Recompensas</h3><button type="button" class="btn ghost" data-close>Cerrar</button></div>
-    <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
-      <div class="kpi"><b id="rwBalance">0</b><span>⭐ para gastar</span></div>
-      <div class="kpi"><b id="rwEarned">0</b><span>ganados</span></div>
-      <div class="kpi"><b id="rwSpent">0</b><span>gastados</span></div>
-    </div>
-    <div class="sublist" id="rwList"></div>
-    <form id="rwAdd" class="box-card">
-      <h4>Nueva recompensa</h4>
-      <input class="inp" type="text" id="rwName" placeholder="p. ej. Un capítulo de serie" maxlength="60" aria-label="Recompensa">
-      <div class="partadd"><input class="inp" type="number" id="rwCost" inputmode="numeric" min="1" max="100000" placeholder="Cuesta (⭐)" aria-label="Puntos que cuesta"><button class="btn primary" type="submit">Añadir</button></div>
-    </form>
-    <div class="field" id="rwHistBox" hidden><span class="label">Canjeadas</span><div class="sublist" id="rwHist"></div></div>
-  </div>
-</div>
-
 <!-- Hoja: Siri -->
 <div class="sheet" id="siriSheet" hidden>
   <div class="grab"></div>
@@ -1932,7 +1892,7 @@
       <div class="copyrow"><span class="label">Texto 2 · Cuerpo</span><div class="code" id="siriBody"></div><button class="btn small" type="button" data-copy="siriBody">Copiar texto</button></div>
       <p class="okmsg" id="copyMsg" hidden></p>
       <h4>Atajo 2 · “¿Qué tengo hoy?”</h4>
-      <p class="hint">Siri te lee lo que tienes hoy (tareas con su hora, las atrasadas, los hábitos que te quedan y tus puntos). El resumen se actualiza cada vez que abres la app.</p>
+      <p class="hint">Siri te lee lo que tienes hoy (tareas con su hora, las atrasadas, y los hábitos que te quedan). El resumen se actualiza cada vez que abres la app.</p>
       <ol class="steps">
         <li>En Atajos, crea otro atajo llamado <b>Qué tengo hoy</b>.</li>
         <li>Añade <b>Obtener contenido de URL</b> y pega el <b>texto 3</b> (método GET, sin cambiar nada más).</li>

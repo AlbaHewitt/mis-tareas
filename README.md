@@ -13,7 +13,7 @@ App de tareas para iPhone y ordenador: eventos, entrenos, casa, estudio… Se in
 
 ## Pruebas
 
-- `npm test`: los cálculos (fechas, repeticiones, puntos, avisos…) y el widget, con una imitación de Scriptable.
+- `npm test`: los cálculos (fechas, repeticiones, avisos…) y el widget, con una imitación de Scriptable.
 - `npm run test:pantallas`: la app en un navegador como el del iPhone, sin cuenta: añadir, completar, Agenda, Progreso, Hábitos y Compra. La primera vez: `npm install` y `npx playwright install webkit`.
 - `npm run test:reglas`: las reglas de `firestore.rules` en el emulador de Firebase (necesita Java). Pásalas siempre antes de publicar reglas nuevas en la consola.
 
@@ -72,12 +72,12 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 - **Hábitos**: para hacer (cada día o X veces por semana), para dejar, y rutina de sueño (hora de acostarse, de levantarse y horas dormidas), con rachas. Al añadir uno no se sugieren los que ya tienes.
 - **¿Qué tal hoy? y ¿Cómo has dormido?**: salen en Hoy hasta que los apuntas. En Progreso solo salen sus estadísticas: el ánimo en cuadraditos del año (más claro, mejor día) y el sueño con su media y un gráfico de líneas que se desliza hacia atrás (punto verde si llegaste a tu mínimo, rojo si no). El lápiz junto al título cambia lo de hoy.
 - **Por apartado**: en Progreso, el lápiz elige qué apartados ver.
-- **Ajustes**: Cuenta (nombre, correo y contraseña; Google Calendar y Siri), Avisos, Personalizar (apariencia, puntos, calendario y tiempo, categorías, Qué se ve, plantillas y recompensas), Traer y llevar, la papelera y Ayuda.
+- **Ajustes**: Cuenta (nombre, correo y contraseña; Google Calendar y Siri), Avisos, Personalizar (apariencia, calendario y tiempo, categorías, Qué se ve y plantillas), Traer y llevar, la papelera y Ayuda.
 - **Libros**: los que quieres leer, el que estás leyendo con su página y su progreso, y los leídos (plegados) con su nota. Por defecto van por orden alfabético del título; se puede buscar y filtrar por autor, categoría y páginas, y ordenar por autor, páginas o los añadidos hace poco.
 - **Películas**: igual que Libros: quiero ver y vistas (plegadas) con su nota; se busca y filtra por dirección, categoría y año (por décadas).
 - **Partes**: en las listas y en Hoy, el título es la tarea grande y la parte sale en pequeño. La categoría se ve solo por su color.
 - **Tocar y completar**: el círculo completa; tocar la tarea abre sus detalles (con sus partes para marcarlas una a una) y el lápiz la edita.
-- **Partes agrupadas**: las partes de una misma tarea en un mismo día salen como una sola fila que se despliega. Cada parte da su parte proporcional de los puntos de la tarea (se puede cambiar) y se ordenan arrastrando ⋮⋮.
+- **Partes agrupadas**: las partes de una misma tarea en un mismo día salen como una sola fila que se despliega. Se ordenan arrastrando ⋮⋮.
 - **Bandera 🚩**: en vez de prioridad o de la antigua categoría Urgente, las tareas importantes llevan bandera (también con “!” o “urgente” al escribir); van primero y tienen su lista “Con bandera”. Las tareas que estaban en Urgente pasaron solas a tener bandera y su categoría se adivinó. Si no eliges categoría, se adivina por las palabras (gym → Entreno, estudiar → Estudio, limpiar → Casa, cumple → Cumpleaños…).
 - **Repeticiones flexibles**: cada N días, semanas, meses o años; días de la semana cada N semanas (“una semana sí y otra no”); el primer/segundo/tercer/cuarto/último lunes… de cada mes; y una vez al año. También escritas: “cada 15 días”, “cada dos martes”, “el primer domingo de cada mes”, “una vez al mes”, “entre semana una semana sí y otra no”.
 - **Hábitos por mes y por año** (p. ej. limpiar radiadores una vez al mes), y los grupos de Hábitos se pliegan y despliegan.
@@ -99,7 +99,7 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 - **Sin abrir la app**: atajo para añadir desde el botón Compartir (con el enlace en las notas), y widget, Centro de control y botón de Acción con los atajos de Siri. Las instrucciones están en ⋯ → Cuenta → Siri, Atajos y Salud.
 - **Widget con tus tareas** (iPhone, iPad y Mac): con la app gratuita Scriptable y el programa `widget.js`, que la app copia ya con tu clave (⋯ → Cuenta → Siri, Atajos y Salud). Enseña lo que te queda hoy, los hábitos pendientes y, por la noche, lo de mañana. En el Mac sale con “Usar widgets del iPhone”.
 - **Compra compartida**: en Listas → Compra → 👥 Compartir. Quien abra el enlace con su cuenta ve y marca la misma lista al momento.
-- **Para empezar**: al añadir una tarea sale solo la línea de texto (con Hoy, Mañana, Sin fecha y 🚩); “Más detalles…” abre el resto con lo escrito ya colocado. Niveles, logros, premios y jardín empiezan apagados (⋯ → Personalizar → Qué se ve).
+- **Para empezar**: al añadir una tarea sale solo la línea de texto (con Hoy, Mañana, Sin fecha y 🚩); “Más detalles…” abre el resto con lo escrito ya colocado.
 - **Papelera**: ⋯ → Borrado recientemente. Las tareas, notas, proyectos y hábitos borrados se guardan 30 días.
 - **Hábitos que se cuentan**: “Cuántos al día” (8 vasos, 10.000 pasos…) con + y −, o escribiendo el número; se cumple al llegar.
 - **Metas del año**: en Progreso. A mano (con + y −) o automáticas: libros leídos, películas vistas, días de un hábito, tareas con una etiqueta o proyectos terminados. La rayita marca dónde deberías ir.
@@ -119,22 +119,21 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 - **Avisos**: ⋯ → Avisos. Tareas con hora (X minutos antes, o lo que pongas en “Aviso” de la tarea), cumpleaños (la víspera y el día), hábitos que faltan por la noche y un resumen por la mañana. Pueden llegar con unos minutos de diferencia.
 - **Modo sencillo**: ⋯ → Personalizar. Abajo solo Hoy, Agenda, Hábitos y Listas; Notas y Progreso pasan al menú ⋯.
 - **Traer y llevar tus cosas**: ⋯ → Traer y llevar. Importa calendarios (.ics), Todoist o Excel (.csv), texto o una lista pegada (por ejemplo, tus Recordatorios copiados), sin duplicar. Exporta a Excel (tareas, hábitos, libros y películas), al calendario (.ics), imprime la semana (o la guarda en PDF) y hace la copia de seguridad, también la completa con fotos.
-- **Resumen del mes**: en Progreso (y en Hoy la primera semana de cada mes): puntos, tareas, tiempo por categoría, hábitos, libros, películas y ánimo, y se guarda como imagen.
+- **Resumen del mes**: en Progreso (y en Hoy la primera semana de cada mes): tareas, tipos de cosas al día, tiempo por categoría, hábitos, libros, películas y ánimo, y se guarda como imagen.
 - **Más rápida**: abre al instante con lo guardado; las versiones nuevas se instalan aparte y se ponen al volver a la app (o con “Actualizar”).
 - **Fotos en las tareas**: en los detalles, 📷 Foto o ✏️ Dibujo. Las fotos se guardan achicadas y aparte (no van en la copia de seguridad).
 - **iPad**: el menú pasa a la izquierda con un mini calendario del mes debajo, la Agenda empieza en Semana y Hoy se ve en dos columnas (la línea de horas y, al lado, Extra y lo atrasado). Con teclado: T hoy, ← → antes/después, N nueva, D S M A L vistas, + − tamaño de las horas, 1–6 pestañas, / buscar, Esc cerrar.
 - **Libros y películas en portadas**: “▦ Portadas” los enseña como una galería; las portadas se buscan solas (Open Library y Wikipedia).
-- **Hecha en su día**: una tarea de un día pasado (p. ej. de ayer, marcada pasada la medianoche) cuenta como hecha ese día, con sus puntos. Si la hiciste hoy, muévela antes a hoy. Las que se repiten no se mueven solas hasta las 6 de la mañana.
+- **Hecha en su día**: una tarea de un día pasado (p. ej. de ayer, marcada pasada la medianoche) cuenta como hecha ese día. Si la hiciste hoy, muévela antes a hoy. Las que se repiten no se mueven solas hasta las 6 de la mañana.
 - **Hábitos hechos ocultos**: al cumplir un hábito desaparece de la lista; “Mostrar los hechos” los enseña. Cada rutina se pliega y despliega.
 - **Progreso a tu gusto**: en ⋯ → Personalizar → Progreso ordenas los apartados arrastrando ⋮⋮, apagas o enciendes cada uno, eliges su color y si va en tonos (claro → oscuro u oscuro → claro) o en arcoíris. También “🎨 A mi gusto”, con un color para cada nivel (o cada día de la semana), y una paleta amplia con cualquier color. En “Por apartado”, cada categoría puede tener su color y los hábitos van juntos en “Todos los hábitos”. El mes y el año van según tu objetivo de puntos diario: cada día se colorea por los puntos que ganaste frente al objetivo (lleno = objetivo cumplido); así cada cosa pesa lo que valen sus puntos.
 - **Ordenar hábitos**: en Hábitos, “↕ Ordenar” y las flechas de cada uno. “Esta semana” se desliza para ver las semanas anteriores.
 - **Tareas sin fecha**: no llevan prioridad, repetición ni aviso; esas casillas salen al ponerles un día.
-- **Puntos**: cada tarea da su duración (hora de inicio a fin) o sus minutos, o los puntos que le pongas a mano; objetivo diario en ⋯ → Puntos.
+- **El año en cuadraditos**: cada día se colorea por cuántos tipos de cosas hiciste (una por categoría con algo hecho, más hábitos y rutinas). Con 5 o más llega al máximo. No hay puntos.
 - **Progreso**: resumen de la semana, gráfico del mes, el año en cuadraditos (una fila por mes) y cuadraditos por apartado.
 - **Plan de examen**: en una tarea con fecha, “Repartir en varias partes” propone acabar el día antes y reparte las partes hasta ahí; la tarea muestra “faltan 16 días · vas 1 por detrás”.
-- **Recompensas**: ⋯ → Recompensas. Premios con su precio en ⭐ que canjeas con tu saldo (ganados − gastados).
 - **Replanificar**: en Hoy, “De otros días” tiene “Todas a hoy / A mañana / Sin fecha”. Los domingos, Cerrar el día enseña también la semana que viene.
-- **Temporizador**: al editar una tarea, “Empezar a concentrarme”: pomodoro 25/5, 50/10 o libre. Cada minuto concentrada suma 1 ⭐ y se guarda en la tarea.
+- **Temporizador**: al editar una tarea, “Empezar a concentrarme”: pomodoro 25/5, 50/10 o libre. El tiempo se guarda en la tarea.
 - **Rutinas con horario**: un tipo de hábito con pasos a su hora (p. ej. rutina de noche). Se marcan paso a paso; cada paso puntúa los minutos hasta el siguiente.
 - **Ahora toca**: en Hoy, lo que está pasando según las horas (tareas y pasos de rutinas) y lo siguiente.
 - **Concentración por asignatura**: en Progreso, minutos de temporizador por tarea grande, semana y mes.
@@ -142,12 +141,10 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 - **Importar rutinas**: ⋯ → Importar copia admite un archivo `{"habits": [...]}` (como `mis-tareas-rutinas.json`, que no se sube a GitHub).
 - **Plantillas**: al editar una tarea, “Guardar como plantilla” (con sus partes en días relativos); al crear una tarea, se elige arriba. Se gestionan en ⋯ → Plantillas.
 - **Estadísticas de sueño**: en Progreso, la media de lo que duermes (la de las noches que se ven en el gráfico) y el gráfico de cada noche.
-- **Copia de seguridad**: ⋯ → Guardar copia guarda todo (tareas, hábitos, categorías, recompensas, plantillas, libros, películas, proyectos, compra, notas y metas; las fotos no). Si pasan 7 días sin copia, Hoy lo recuerda. En el iPhone se puede guardar en Archivos o en Google Drive desde el menú Compartir.
+- **Copia de seguridad**: ⋯ → Guardar copia guarda todo (tareas, hábitos, categorías, plantillas, libros, películas, proyectos, compra, notas y metas; las fotos no). Si pasan 7 días sin copia, Hoy lo recuerda. En el iPhone se puede guardar en Archivos o en Google Drive desde el menú Compartir.
 - **Etiquetas y listas inteligentes**: escribe @etiqueta en el título o en el campo Etiquetas (salen las que ya usas para tocarlas); tocar una etiqueta busca todo lo que la lleva; las listas inteligentes se crean en Listas → Mis listas.
 - **Esta noche**: las tareas de hoy marcadas “Esta noche” salen aparte.
-- **Niveles y logros**: subes de nivel con tus puntos y desbloqueas logros (en Progreso).
 - **Ánimo y energía**: cada día en Hábitos; en Progreso ves cómo cambia con el sueño, el entreno y lo que cumples.
-- **Estimado vs real** y **jardín de concentración** (cada sesión del temporizador planta algo) en Progreso.
 - **Google Calendar**: ⋯ → Google Calendar trae tus eventos (sin los de color Grafito) y lleva tus tareas con hora a un calendario “Mis Tareas”, con aviso.
 - **Siri “¿Qué tengo hoy?”**: segundo atajo en ⋯ → Siri y Atajos; lee el resumen del día.
 - **Ayuda y secciones**: guía, interruptores para ocultar secciones y registro de errores.
@@ -155,7 +152,7 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 
 ## Para desarrollar
 
-- logic.js tiene la lógica pura (fechas, repeticiones, puntos, hábitos, sueño, niveles); pp.js, la pantalla y los datos.
+- logic.js tiene la lógica pura (fechas, repeticiones, hábitos, sueño); pp.js, la pantalla y los datos.
 - Pruebas: `npm test` (Node 20, sin dependencias). En GitHub, el flujo **Probar y publicar** las pasa y solo publica si van bien.
 - **Siri**: ⋯ → Siri y Atajos genera una clave personal y explica cómo crear el atajo “Añade tarea”. La clave solo permite añadir tareas, no leerlas.
 
