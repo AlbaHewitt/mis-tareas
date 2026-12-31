@@ -504,7 +504,7 @@ test('los hábitos de algunos días solo enseñan esos días abajo (semanales y 
   await expect(page.locator('.hab', { hasText: 'Beber agua' }).locator('.dots i')).toHaveCount(7);
   const fin = page.locator('.hab', { hasText: 'Finanzas' });
   await expect(fin.locator('.dots i')).toHaveCount(2);
-  await expect(fin).toContainText(`días ${Math.min(otherDom, 28)}, ${Math.max(otherDom, 28)}`);
+  await expect(fin.locator('.dots i').first()).toHaveText(String(Math.min(otherDom, 28)));
   await expect(page.locator('#todayLabel')).toHaveText(dom === 28 ? '0 de 2 hoy' : '0 de 1 hoy');
   // En el formulario se eligen los días del mes
   await page.locator('.hab', { hasText: 'Finanzas' }).locator('[data-act="hedit"]').click();
@@ -619,7 +619,7 @@ test('en el móvil no hay textos ni botones que se pisen, en ninguna pantalla', 
   expect(found).toEqual({});
 });
 
-test('Semana en el móvil: cada bloque se lee con su nombre, entra entera sin desplazarse y tocando un día se abre', async ({ page }) => {
+test('Semana en el móvil: hoy va ancho, cada bloque se lee con su nombre, entra entera sin desplazarse y tocando un día se abre', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-09T12:40:00+01:00'));
   await page.evaluate(() => { localStorage.setItem('cal-mode', 'semana');
     const L = [{ id: 'P1', title: 'Cálculo I', date: '' }, { id: 'P3', title: 'Cálculo III', date: '' }, { id: 'E', title: 'Examen de Cálculo III', date: '2026-12-11', time: '10:00', endTime: '12:00', kind: 'evento' },
@@ -627,8 +627,8 @@ test('Semana en el móvil: cada bloque se lee con su nombre, entra entera sin de
     localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map((t, i) => ({ cat: 'estudio', done: false, created: i + 1, ...t })))); });
   await page.reload(); await tab(page, 'semana').click();
   const blk = id => page.locator(`.cblk[data-id="${id}"]`), color = id => blk(id).evaluate(e => e.style.getPropertyValue('--c'));
-  await expect(blk('a')).toHaveText('Cálculo I'); await expect(blk('b')).toHaveText('Cálculo III'); await expect(blk('E')).toHaveText('Examen Cálculo III');
-  const w = await page.locator('.cg-col').evaluateAll(l => l.map(e => Math.round(e.getBoundingClientRect().width))); expect(Math.max(...w) - Math.min(...w)).toBeLessThanOrEqual(1);
+  await expect(blk('a')).toContainText('Cálculo I'); await expect(blk('b')).toHaveText('Cálculo III'); await expect(blk('E')).toHaveText('Examen Cálculo III');
+  const w = await page.locator('.cg-col').evaluateAll(l => l.map(e => Math.round(e.getBoundingClientRect().width))); expect(w[2]).toBeGreaterThan(w[3] * 3); expect(Math.max(...w.filter((_, i) => i !== 2)) - Math.min(...w)).toBeLessThanOrEqual(1); await expect(page.locator('.cg-day.today')).toHaveText('Miércoles 9');
   const [body, bar] = [await page.locator('.cg-body').boundingBox(), await page.locator('nav.tabbar').boundingBox()]; expect(body.y + body.height).toBeLessThanOrEqual(bar.y + 1);
   expect(await color('a')).toBe(await color('c')); expect(await color('b')).toBe(await color('E')); expect(await color('a')).not.toBe(await color('b'));
   await page.locator('.cg-day').nth(3).click();
@@ -725,4 +725,14 @@ test('Listas: lo suelto se completa desde el bloque grande, y Crear enseña proy
   await page.getByRole('button', { name: 'Completar: Idea 1' }).click();
   await expect.poll(async () => (await saved(page)).find(t => t.id === 't1').done).toBe(true); await expect(page.locator('.lbh')).toContainText('3');
   await page.locator('[data-key="crear"]').click(); await page.locator('[data-act="pnew"]').click(); await expect(page.locator('#projSheet')).toHaveClass(/show/);
+});
+
+test('Hábitos: tocar el nombre lo edita, «He caído» se marca y se quita, y los de contar suman con el círculo', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'q', name: 'Scrollear', kind: 'quit', freq: 'daily', log: {}, created: 1 }, { id: 'v', name: 'Vasos', kind: 'build', freq: 'daily', qty: 3, log: {}, created: 2 }])));
+  await page.reload(); await tab(page, 'habitos').click();
+  const q = page.locator('.hab', { hasText: 'Scrollear' }), v = page.locator('.hab', { hasText: 'Vasos' });
+  await q.locator('.hfall').click(); await expect(q.locator('.dots i.bad')).toHaveCount(1); await q.locator('.hfall').click(); await expect(q.locator('.dots i.bad')).toHaveCount(0);
+  for (let i = 0; i < 3; i++) await v.locator('.hcheck').click();
+  await expect(v.locator('.dots i.on')).toHaveCount(1); await expect(page.locator('#todayLabel')).toHaveText('1 de 2 hoy');
+  await q.locator('.hname').click(); await expect(page.locator('#hName')).toHaveValue('Scrollear');
 });

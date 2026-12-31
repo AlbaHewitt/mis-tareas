@@ -69,7 +69,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '58';
+document.documentElement.dataset.v = '59';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -1694,7 +1694,6 @@ function sleepMedia(sc) {
   if (out && v.length) out.textContent = hm2(Math.round(v.reduce((t, x) => t + x, 0) / v.length));
 }
 $('#list').addEventListener('toggle', e => { const r = e.target.dataset?.r; if (r && e.target.classList.contains('rsteps')) { try { localStorage.setItem('rt-' + r, e.target.open ? '1' : '0'); } catch {} const sm = e.target.querySelector('summary'); if (sm) sm.textContent = e.target.open ? 'Ocultar pasos' : `Ver los ${e.target.querySelectorAll('li').length} pasos`; } }, true);
-$('#list').addEventListener('toggle', e => { const g = e.target.dataset?.g; if (g && e.target.classList.contains('hgroup')) { try { localStorage.setItem('hg-' + g, e.target.open ? '1' : '0'); } catch {} } }, true);
 $('#list').addEventListener('scroll', e => { if (e.target.classList?.contains('wkscroll')) wFromRight = e.target.scrollWidth - e.target.clientWidth - e.target.scrollLeft; }, true);
 $('#list').addEventListener('scroll', e => { const sc = e.target; if (!sc.classList?.contains('sscroll')) return; sFromRight = sc.scrollWidth - sc.clientWidth - sc.scrollLeft; sleepMedia(sc); }, true);
 function sleepProgHTML(h) {
@@ -1771,7 +1770,7 @@ function routineRowHTML(h) {
   const on = applies(h, today);
   const daysTxt = h.days?.length && h.days.length < 7 ? DAY_ORDER.filter(d => h.days.includes(d)).map(d => DAY_LETTER[d]).join(' ') : 'Todos los días';
   return `<div class="hab routine" style="--c:var(--accent)">
-    <div class="hb"><div class="n">🕘 ${esc(h.name)} <span class="m">· ${done.size}/${h.steps.length}</span>${habOrdering ? moveBtns(h) : editBtn('hedit', 'Editar rutina', h.id)}</div>
+    <div class="hb"><div class="n">${habOrdering ? esc(h.name) + moveBtns(h) : `<button class="hname" data-act="hedit" data-id="${h.id}" aria-label="Editar ${esc(h.name)}">${esc(h.name)} <span class="m">${done.size} de ${h.steps.length}</span></button>`}</div>
       <div class="m">${daysTxt} · ${h.steps[0]?.time || ''}–${h.steps[h.steps.length - 1]?.time || ''} · ${s ? `🔥 ${s} ${s === 1 ? 'día' : 'días'}` : 'Sin racha todavía'}${b > s ? ` · récord ${b}` : ''}</div>
       ${on ? `<details class="rsteps" data-r="${h.id}"${rtOpen(h.id) ? ' open' : ''}><summary>${rtOpen(h.id) ? 'Ocultar pasos' : `Ver los ${h.steps.length} pasos`}</summary><ul class="steps-list">${h.steps.map((st, i) => {
         const next = h.steps[i + 1], cur = toMin(st.time) <= now && (!next || now < toMin(next.time));
@@ -1809,15 +1808,15 @@ function setHabit(id, val) {
 }
 function dotsHTML(h) {
   const mon = mondayOf(todayISO()), today = todayISO();
-  // Si solo le tocan algunos días, salen solo esos
-  const list = DAY_ORDER.map((wd, i) => [wd, addDays(mon, i)]).filter(([, d]) => h.freq !== 'weekly' || habitDue(h, d));
-  return `<div class="dots"${list.length < 7 ? ` style="grid-template-columns:repeat(${list.length},minmax(0,34px))"` : ''}>${list.map(([wd, d]) => { const v = h.log[d]; return `<i class="${v === 1 ? 'on' : v === -1 ? 'bad' : d > today ? 'off' : d < today ? 'past' : ''}">${DAY_LETTER[wd]}</i>`; }).join('')}</div>`;
+  // Si solo le tocan algunos días, salen solo esos, cada uno en su sitio de la semana
+  const list = DAY_ORDER.map((wd, i) => [wd, addDays(mon, i), i + 1]).filter(([, d]) => h.freq !== 'weekly' || habitDue(h, d));
+  return `<div class="dots wk">${list.map(([wd, d, col]) => { const v = h.log[d]; return `<i style="grid-column:${col}" class="${v === 1 ? 'on' : v === -1 ? 'bad' : d > today ? 'off' : d < today ? 'past' : ''}">${DAY_LETTER[wd]}</i>`; }).join('')}</div>`;
 }
 // Mensual en días concretos: los días de este mes que le tocan
 function mdotsHTML(h) {
   const today = todayISO(), m1 = today.slice(0, 8), x = parseISO(today), last = dim(x.getFullYear(), x.getMonth());
   const days = [...new Set(h.mdays.map(n => Math.min(n, last)))];
-  return `<div class="dots hmdays" style="grid-template-columns:repeat(${Math.min(7, days.length)},minmax(0,34px))">${days.map(n => { const d = m1 + pad(n), v = h.log[d]; return `<i class="${v === 1 ? 'on' : d > today ? 'off' : d < today ? 'past' : ''}">${n}</i>`; }).join('')}</div>`;
+  return `<div class="dots hmdays" style="grid-template-columns:repeat(${Math.min(7, days.length)},20px)">${days.map(n => { const d = m1 + pad(n), v = h.log[d]; return `<i class="${v === 1 ? 'on' : d > today ? 'off' : d < today ? 'past' : ''}">${n}</i>`; }).join('')}</div>`;
 }
 const PUNIT = { weekly: ['semana', 'semanas', 'esta semana'], monthly: ['mes', 'meses', 'este mes'], yearly: ['año', 'años', 'este año'] };
 // Para los de cada mes o cada año: los últimos meses o años, en verde los cumplidos
@@ -1826,22 +1825,17 @@ function periodDotsHTML(h) {
   for (let i = 0; i < (h.freq === 'yearly' ? 4 : 6); i++) { list.unshift(st); st = prevPeriod(h, st); }
   return `<div class="dots pdots">${list.map((p, i) => `<i class="${periodCount(h, p) >= h.target ? 'on' : i === list.length - 1 ? '' : 'past'}">${h.freq === 'yearly' ? p.slice(0, 4) : MONTHS_SHORT[+p.slice(5, 7) - 1]}</i>`).join('')}</div>`;
 }
+// Una fila: el círculo, el nombre (se toca para editarlo) con cómo va, y sus días a la derecha
 function habitRowHTML(h) {
-  const s = habitStreak(h), today = todayISO(), v = h.log[today];
-  const unit = PUNIT[h.freq] ? PUNIT[h.freq][s === 1 ? 0 : 1] : (s === 1 ? 'día' : 'días');
-  let meta = h.kind === 'quit' ? (s ? `🔥 ${s} ${unit} sin caer` : 'Empieza hoy')
-    : PUNIT[h.freq] ? `${periodCount(h, periodStart(h, today))}/${h.target} ${PUNIT[h.freq][2]}${s ? ` · 🔥 ${s} ${unit}` : ''}`
-    : (s ? `🔥 ${s} ${unit}` : '');
-  const b = habitBest(h); if (b > s && !PUNIT[h.freq]) meta += ` · récord ${b}`;
-  const when = [habDays(h), h.time].filter(Boolean).join(' · ');
-  if (when) meta = `🕘 ${when}${meta ? ' · ' + meta : ''}`;
-  if (h.qty > 1) return `<div class="hab build counted${v === 1 ? ' done' : ''}" style="--c:var(--k-verde)">
-    <div class="hb"><div class="n">${esc(h.name)}${habOrdering ? moveBtns(h) : editBtn('hedit', 'Editar hábito', h.id)}</div>${meta ? `<div class="m">${meta}</div>` : ''}${countHTML(h)}${dotsHTML(h)}</div></div>`;
-  const actions = h.kind === 'quit'
-    ? `<div class="qbtns"><button class="qb ok ${v === 1 ? 'on' : ''}" data-act="hok" data-id="${h.id}" aria-label="Lo he evitado hoy">✓</button><button class="qb bad ${v === -1 ? 'on' : ''}" data-act="hbad" data-id="${h.id}" aria-label="Hoy he caído">✗</button></div>`
-    : `<button class="hcheck ${v === 1 ? 'on' : ''}" data-act="hok" data-id="${h.id}" aria-label="Hecho hoy: ${esc(h.name)}">${TICK('var(--surface)')}</button>`;
-  return `<div class="hab ${h.kind}" style="--c:${h.kind === 'quit' ? 'var(--k-turquesa)' : 'var(--k-verde)'}">
-    <div class="hb"><div class="n">${esc(h.name)}${habOrdering ? moveBtns(h) : editBtn('hedit', 'Editar hábito', h.id)}</div>${meta ? `<div class="m">${meta}</div>` : ''}${h.freq === 'monthly' && h.mdays?.length ? mdotsHTML(h) : h.freq === 'monthly' || h.freq === 'yearly' ? periodDotsHTML(h) : dotsHTML(h)}</div>${actions}</div>`;
+  const s = habitStreak(h), today = todayISO(), v = h.log[today], ok = v === 1, P = PUNIT[h.freq], quit = h.kind === 'quit', qty = !quit && h.qty > 1;
+  const step = qty && h.qty >= 1000 ? Math.round(h.qty / 10) : 1;
+  const how = quit ? (v === -1 ? 'hoy has caído' : s ? `${s} ${P ? P[s === 1 ? 0 : 1] : s === 1 ? 'día' : 'días'} sin caer` : 'empieza hoy')
+    : P ? `${periodCount(h, periodStart(h, today))} de ${h.target} ${P[2]}${s > 1 ? ` · ${s} ${P[1]} ${h.freq === 'weekly' ? 'seguidas' : 'seguidos'}` : ''}`
+    : ok ? `hecho${s > 1 ? `, ${s} seguidos` : ''}` : s ? (s === 1 ? '1 día' : `${s} días seguidos`) : 'sin empezar';
+  const days = habOrdering ? moveBtns(h) : h.freq === 'monthly' && h.mdays?.length ? mdotsHTML(h) : h.freq === 'monthly' || h.freq === 'yearly' ? periodDotsHTML(h) : dotsHTML(h);
+  return `<div class="hab hd ${h.kind}" style="--c:${quit ? 'var(--k-turquesa)' : 'var(--k-verde)'}">
+    <button class="hcheck ${ok ? 'on' : ''}" ${qty && !ok ? `data-act="hcount" data-d="${step}"` : 'data-act="hok"'} data-id="${h.id}" aria-pressed="${ok}" aria-label="${quit ? 'Hoy lo he evitado' : 'Hecho hoy'}: ${esc(h.name)}"><span>${TICK('var(--surface)')}</span></button>
+    <div class="hb"><button class="hname" data-act="hedit" data-id="${h.id}" aria-label="Editar ${esc(h.name)}">${esc(h.name)}<small>${h.time ? h.time + ' · ' : ''}${how}</small></button>${quit && !habOrdering ? `<button class="hfall${v === -1 ? ' on' : ''}" data-act="hbad" data-id="${h.id}" aria-pressed="${v === -1}">${v === -1 ? 'No he caído' : 'He caído'}</button>` : ''}</div>${days}${qty && !habOrdering ? countHTML(h) : ''}</div>`;
 }
 function habitsViewHTML() {
   const today = todayISO(), all = sortedHabits(), due = all.filter(h => habitDue(h, today) && applies(h, today)), nOk = due.filter(habitDoneToday).length;
@@ -1851,12 +1845,12 @@ function habitsViewHTML() {
       <button class="btn primary" data-act="hseed" style="margin-top:10px">Añadir hábitos de ejemplo</button>
       <span class="hint">Leer, 15' de silencio, estirar, 10.000 pasos, meditar, inglés, limpiar fotos · y dejar pantallas antes de dormir y scrollear de más</span></div>`;
   }
-  const gOpen = k => { try { return localStorage.getItem('hg-' + k) !== '0'; } catch { return true; } };
-  const fold2 = (k, title, n, inner) => `<details class="hgroup" data-g="${k}"${gOpen(k) ? ' open' : ''}><summary class="group"><span>${title}</span><span>${n}</span></summary>${inner}</details>`;
+  const fold2 = (k, title, n, inner) => `<h2 class="group"><span>${title}</span></h2>${inner}`;
   const showHabDone = lsGet('hab-done') !== '0';
   const isDone = h => h.kind === 'routine' ? applies(h, today) && h.steps.length && stepsToday(h).length === h.steps.length : (h.kind === 'build' || h.kind === 'quit') && habitDoneToday(h);
   const nDone = all.filter(isDone).length, vis = l => habOrdering ? l : showHabDone ? [...l].sort((a, b) => !!isDone(a) - !!isDone(b)) : l.filter(h => !isDone(h));
-  const bar = `<div class="hbar"><button class="btn ${habOrdering ? 'primary' : 'ghost'} small" data-act="horder">${habOrdering ? 'Listo' : '↕ Ordenar'}</button>${nDone && !habOrdering ? `<button class="btn ghost small" data-act="habdone">${showHabDone ? `Ocultar los hechos (${nDone})` : `👁 Mostrar los hechos (${nDone})`}</button>` : ''}</div>`;
+  const bar = habOrdering ? '<div class="hbar"><button class="btn primary small" data-act="horder">Listo</button></div>'
+    : `<div class="hbar"><button class="hnew" data-act="hnew">${icon('plus')} Nuevo hábito</button><button class="btn ghost small" data-act="horder">Ordenar</button>${nDone ? `<button class="btn ghost small" data-act="habdone">${showHabDone ? 'Ocultar hechos' : `Ver hechos (${nDone})`}</button>` : ''}</div>`;
   if (habOrdering) html += bar + '<p class="hint" style="margin:0 2px 6px">Usa las flechas para cambiar el orden dentro de cada grupo.</p>';
   const sec = (title, list, k) => (list = vis(list)).length ? fold2(k, title, list.length, `<div class="habs">${list.map(habitRowHTML).join('')}</div>`) : '';
   const routines = vis(all.filter(h => h.kind === 'routine'));
@@ -1870,9 +1864,10 @@ function habitsViewHTML() {
 // El mes de un vistazo: una fila por hábito y un cuadradito por día (solo los días que le tocan)
 function habMonthHTML(all) {
   const today = todayISO(), x = parseISO(today), n = dim(x.getFullYear(), x.getMonth()), days = [...Array(n)].map((_, i) => today.slice(0, 8) + pad(i + 1));
-  const list = all.filter(h => (h.kind === 'build' && h.freq !== 'yearly') || h.kind === 'quit'); if (!list.length) return '';
-  const cls = (h, d) => { const v = h.log[d]; return v === 1 ? 'on' : v === -1 ? 'bad' : !habitDue(h, d) ? 'no' : d > today ? 'fut' : ''; };
-  return `<h2 class="group"><span>${cap(x.toLocaleDateString('es-ES', { month: 'long' }))}</span></h2><div class="hmonth" style="--n:${n}">${list.map(h => `<div class="hmr" style="--c:${h.kind === 'quit' ? 'var(--k-turquesa)' : 'var(--k-verde)'}"><span>${esc(h.name)}</span><span class="hmc" role="img" aria-label="${days.filter(d => h.log[d] === 1).length} días hechos este mes">${days.map(d => `<i class="${cls(h, d)}"></i>`).join('')}</span></div>`).join('')}</div>`;
+  const list = all.filter(h => (h.kind === 'build' && !['monthly', 'yearly'].includes(h.freq)) || h.kind === 'quit'); if (!list.length) return '';
+  const upto = days.filter(d => d <= today), k = upto.length, cols = k <= 16 ? Math.max(k, 7) : 16; // de la mitad del mes en adelante, en dos filas
+  const cls = (h, d) => { const v = h.log[d]; return v === 1 ? 'on' : v === -1 ? 'bad' : !habitDue(h, d) ? 'no' : ''; };
+  return `<h2 class="group plain"><span>${cap(x.toLocaleDateString('es-ES', { month: 'long' }))}</span><span>${k > 1 ? `del 1 al ${k}` : 'día 1'}</span></h2><div class="hmonth" style="--n:${cols}">${list.map(h => `<div class="hmr" style="--c:${h.kind === 'quit' ? 'var(--k-turquesa)' : 'var(--k-verde)'}"><span>${esc(h.name)}</span><span class="hmc" role="img" aria-label="${upto.filter(d => h.log[d] === 1).length} días hechos este mes">${upto.map(d => `<i class="${cls(h, d)}"></i>`).join('')}</span></div>`).join('')}</div>`;
 }
 const SEED_HABITS = [
   { name: 'Leer', kind: 'build', freq: 'daily', minutes: 20 }, { name: "15' de silencio", kind: 'build', freq: 'daily', minutes: 15 },
@@ -2750,9 +2745,11 @@ const laneIt = items => { let group = [], ends = [], until = -1;
   close(); };
 // En la semana del móvil caben pocas letras: "Clase de Algorítmica" → "Algorítmica", "Examen de Cálculo III: tema 2" → "Examen Cálculo III"
 const corto = t => { const a = String(t).split(/:| · | - /)[0].replace(/^(clases?|prácticas?|tutorías?) (de |del )?/i, '').split(/\s+/).filter(w => !/^(de|del|la|el|los|las|con|y|en|a|al|un|una|para|por)$/i.test(w)).join(' '); return cap(a) || t; };
-const calBlock = (i, top, compact, slim) => { const nl = i.nl || 1, hpx = Math.max(18, (i.e - i.s) / 60 * calPX - 2), drag = !i.ghost && !i.routine && !i.habit;
-  return `<button class="cblk${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}${(i.e - i.s) / 60 * calPX < 34 ? ' short' : (i.e - i.s) / 60 * calPX < 84 ? ' mid' : ''}${i.exam ? ' exam' : ''}${slim ? ' slim' : ''}${slim && hpx < 28 ? ' one' : ''}${i.past ? ' past' : ''}" title="${esc(i.title)}" aria-label="${esc([i.title, i.sub, hhmm(i.s)].filter(Boolean).join(', '))}" style="top:${top(i.s)}px;height:${Math.max(18, (i.e - i.s) / 60 * calPX - 2)}px;left:calc(100% * ${i.lane / nl} + 1px);width:calc(100% / ${nl} - ${slim ? 3 : 5}px);--c:${i.color}${slim ? `;--ln:${Math.max(1, Math.floor(hpx / 14))}` : ''}" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}"${drag ? ` data-cdrag="${i.id}" data-s="${i.s}" data-e="${i.e}"` : ''}>
-  ${drag ? '<i class="cres t" data-ch="t"></i>' : ''}<b>${slim ? esc(nl > 1 ? i.sig || siglas(i.title) : hpx < 28 ? corto(i.title).match(/^\S+(?: (?:[IVX]+|\d+)(?=\s|$))?/)[0] : corto(i.title)) : `${i.flag ? '🚩 ' : ''}${esc(i.title)}`}</b>${!slim && i.sub ? `<small>${esc(i.sub)}</small>` : ''}${slim ? '' : `<small class="ctime">${hhmm(i.s)}${!compact && i.loc ? ' · 📍 ' + esc(i.loc) : ''}</small>`}${drag ? '<i class="cres b" data-ch="b"></i>' : ''}</button>`; };
+// En una sola línea: la letra se encoge para que quepa la palabra y, si ni así, van las siglas
+const oneLine = (i, w, h) => { const t = corto(i.title).match(/^\S+(?: (?:[IVX]+|\d+)(?=\s|$))?/)[0], fs = Math.min(15, (w - 5) / (t.length * .36)); return fs >= 11 ? [t, fs] : h >= 24 ? [corto(i.title), 12, 1] : [i.sig || siglas(i.title), 14]; };
+const calBlock = (i, top, compact, slim) => { const nl = i.nl || 1, hpx = Math.max(18, (i.e - i.s) / 60 * calPX - 2), drag = !i.ghost && !i.routine && !i.habit, one = slim && nl === 1 && hpx < 28 ? oneLine(i, slim, hpx) : null;
+  return `<button class="cblk${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}${(i.e - i.s) / 60 * calPX < 34 ? ' short' : (i.e - i.s) / 60 * calPX < 84 ? ' mid' : ''}${i.exam ? ' exam' : ''}${slim ? ' slim' : ''}${slim && hpx < 28 ? one?.[2] ? ' two' : ' one' : ''}${i.past ? ' past' : ''}" title="${esc(i.title)}" aria-label="${esc([i.title, i.sub, hhmm(i.s)].filter(Boolean).join(', '))}" style="top:${top(i.s)}px;height:${Math.max(18, (i.e - i.s) / 60 * calPX - 2)}px;left:calc(100% * ${i.lane / nl} + 1px);width:calc(100% / ${nl} - ${slim ? 3 : 5}px);--c:${i.color}${slim ? `;--ln:${Math.max(1, Math.floor(hpx / 14))}${one ? `;--fs:${one[1].toFixed(1)}px` : ''}` : ''}" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}"${drag ? ` data-cdrag="${i.id}" data-s="${i.s}" data-e="${i.e}"` : ''}>
+  ${drag ? '<i class="cres t" data-ch="t"></i>' : ''}<b>${slim ? esc(nl > 1 ? i.sig || siglas(i.title) : one ? one[0] : corto(i.title)) : `${i.flag ? '🚩 ' : ''}${esc(i.title)}`}</b>${!slim && i.sub ? `<small>${esc(i.sub)}</small>` : ''}${slim ? '' : `<small class="ctime">${hhmm(i.s)}${!compact && i.loc ? ' · 📍 ' + esc(i.loc) : ''}</small>`}${drag ? '<i class="cres b" data-ch="b"></i>' : ''}</button>`; };
 const wxTxt = (w, short) => w ? `<small class="wx" title="${w.max}° / ${w.min}°">${w.i}${short ? '' : ` ${w.max}°<span>/${w.min}°</span>`}</small>` : '';
 // Sin hora: las partes de una misma tarea ese día van juntas en una que se despliega
 const calGroups = new Set();
@@ -2778,8 +2775,11 @@ function calGridHTML(byCat, days) {
   if (!lsGet('cal-px2')) calPX = narrow ? Math.max(28, Math.min(60, Math.floor(($('nav.tabbar').getBoundingClientRect().top - $('#list').getBoundingClientRect().top - $('#scroller').scrollTop - 205) / (endH - startH)))) : 56;
   const PX = calPX;
   const top = m => (m - startH * 60) / 60 * PX, H = (endH - startH) * PX, multi = days.length > 1, compact = days.length > 3;
-  const cols1 = `repeat(${days.length}, minmax(0, 1fr))`;
-  const head = multi ? `<div class="cg-head"><span></span>${days.map(d => { const x = parseISO(d); return `<button class="cg-day${d === today ? ' today' : ''}" data-act="calgo" data-d="${d}" aria-label="Ver el ${x.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })}"><span>${DAY_LETTER[x.getDay()]}</span><b>${x.getDate()}</b>${wxTxt(wxOf(d), compact)}</button>`; }).join('')}</div>` : '';
+  // Hoy va más ancho, con el nombre entero de cada cosa; los demás días, estrechos
+  const wide = narrow && days.includes(today) ? today : '', wfr = innerWidth < 350 ? 2.6 : 3.2;
+  const cols1 = wide ? days.map(d => d === wide ? `minmax(0, ${wfr}fr)` : 'minmax(0, 1fr)').join(' ') : `repeat(${days.length}, minmax(0, 1fr))`;
+  const slimW = (innerWidth - 64) / (wide ? days.length - 1 + wfr : days.length);
+  const head = multi ? `<div class="cg-head"><span></span>${days.map(d => { const x = parseISO(d); return `<button class="cg-day${d === today ? ' today' : ''}${d === wide ? ' wide' : ''}" data-act="calgo" data-d="${d}" aria-label="Ver el ${x.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })}">${d === wide ? `<b>${cap(x.toLocaleDateString('es-ES', { weekday: 'long' }))} ${x.getDate()}</b>` : `<span>${DAY_LETTER[x.getDay()]}</span><b>${x.getDate()}</b>`}${wxTxt(wxOf(d), compact)}</button>`; }).join('')}</div>` : '';
   // En la semana, lo que no tiene hora va plegado (cada día dice cuántas) para que se vea la tabla de horas; se despliega con un botón
   const nAll = data.reduce((n, x) => n + x.allDay.length, 0), allOpen = !multi || lsGet('cal-allday') === '1';
   const togBtn = `<button class="cg-lbl cg-tog${allOpen ? ' open' : ''}" data-act="calall" aria-expanded="${allOpen}" aria-label="${allOpen ? 'Ocultar' : 'Ver'} las ${nAll} tareas sin hora">${narrow ? `<b>${nAll}</b> sin hora` : `Sin hora<b>${nAll}</b>`}</button>`;
@@ -2789,7 +2789,7 @@ function calGridHTML(byCat, days) {
     : `<div class="cg-all${allOpen ? '' : ' shut'}">${lbl}${data.map((x, k) => `<div class="cg-allcol" data-d="${days[k]}">${!allOpen ? (x.allDay.length ? `<button class="cg-cnt" data-act="calall" aria-label="${x.allDay.length} sin hora">${x.allDay.length}</button>` : '') : allChips(x.allDay, days[k], multi)}</div>`).join('')}</div>`;
   let hours = ''; for (let h = startH; h <= endH; h++) hours += `<div class="tl2h" style="top:${(h - startH) * PX}px"><span>${narrow ? h % 24 : pad(h % 24) + ':00'}</span></div>`;
   const cols = days.map((d, k) => { const t = data[k].timed; laneIt(t); t.forEach(i => { i.past = d < today || (d === today && i.e <= now); });
-    return `<div class="cg-col${d === today ? ' today' : ''}" data-d="${d}" data-sh="${startH}">${d === today && now >= startH * 60 && now <= endH * 60 ? `<div class="tl2now" style="top:${top(now)}px;left:0"></div>` : ''}${t.map(i => calBlock(i, top, compact, narrow)).join('')}</div>`; }).join('');
+    return `<div class="cg-col${d === today ? ' today' : ''}" data-d="${d}" data-sh="${startH}">${d === today && now >= startH * 60 && now <= endH * 60 ? `<div class="tl2now" style="top:${top(now)}px;left:0"></div>` : ''}${t.map(i => calBlock(i, top, compact, narrow && d !== wide && slimW)).join('')}</div>`; }).join('');
   return `<div class="cgrid${multi ? ' week' : ''}${compact ? ' compact' : ''}${narrow ? ' narrow' : ''}" style="--n:${days.length};--cols:${cols1}">${head}${data.some(x => x.allDay.length) ? allDay : allDay.replace('class="cg-all"', 'class="cg-all empty"')}<div class="cg-body" style="height:${H}px">${hours}<div class="cg-cols">${cols}</div></div></div>`;
 }
 function calendarHTML(byCat) {
@@ -5278,6 +5278,7 @@ $('#list').addEventListener('click', e => {
   else if (act === 'mvlate') moveTasks(lateTasks().filter(t => (view === 'hoy' || byCatNow(t)) && !children(t.id).length), el.dataset.to);
   else if (act === 'horder') { habOrdering = !habOrdering; render(); }
   else if (act === 'hmove') moveHabit(id, Number(el.dataset.dir));
+  else if (act === 'hnew') openHabit(null);
   else if (act === 'habdone') { try { localStorage.setItem('hab-done', localStorage.getItem('hab-done') === '0' ? '1' : '0'); } catch {} render(); }
   else if (act === 'calmode') { calMode = el.dataset.m; try { localStorage.setItem('cal-mode', calMode); } catch {} if (calMode === 'mes') syncMonth(); render(); }
   else if (act === 'caltoday') { calSel = null; monthOffset = 0; render(); }
