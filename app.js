@@ -69,7 +69,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '65';
+document.documentElement.dataset.v = '66';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -154,7 +154,7 @@ function siglas(text) {
   const last = w.length > 1 ? w[w.length - 1] : '', num = { I: '1', II: '2', III: '3', IV: '4', V: '5' }[last] || (/^\d$/.test(last) ? last : '');
   return num ? w[0].slice(0, 2) + num : w[0].slice(0, 3);
 }
-const taskSig = t => isExam(t) ? 'EXA' : siglas(subjectOf(t)?.name || (t.parentId && tasks.find(p => p.id === t.parentId)?.title) || t.title);
+const taskSig = t => isExam(t) ? 'EXA' : siglas(subjectOf(t)?.name || corto((t.parentId && tasks.find(p => p.id === t.parentId)?.title) || t.title));
 const progressOf = id => { const ch = children(id); return { done: ch.filter(c => c.done).length, total: ch.length }; };
 
 function clean(t) {
@@ -1869,7 +1869,7 @@ function habitsViewHTML() {
 function habMonthHTML(all) {
   const today = todayISO(), x = parseISO(today), n = dim(x.getFullYear(), x.getMonth()), days = [...Array(n)].map((_, i) => today.slice(0, 8) + pad(i + 1));
   const list = all.filter(h => (h.kind === 'build' && !['monthly', 'yearly'].includes(h.freq)) || h.kind === 'quit'); if (!list.length) return '';
-  const upto = days.filter(d => d <= today), k = upto.length, cols = k <= 16 ? Math.max(k, 7) : 16; // de la mitad del mes en adelante, en dos filas
+  const upto = days.filter(d => d <= today), k = upto.length, cols = k <= 16 ? Math.max(k, 7) : Math.ceil(k / 2); // de la mitad del mes en adelante, en dos filas
   const cls = (h, d) => { const v = h.log[d]; return v === 1 ? 'on' : v === -1 ? 'bad' : !habitDue(h, d) ? 'no' : ''; };
   return `<h2 class="group plain"><span>${cap(x.toLocaleDateString('es-ES', { month: 'long' }))}</span><span>${k > 1 ? `del 1 al ${k}` : 'día 1'}</span></h2><div class="hmonth" style="--n:${cols}">${list.map(h => `<div class="hmr" style="--c:${h.kind === 'quit' ? 'var(--k-turquesa)' : 'var(--k-verde)'}"><span>${esc(h.name)}</span><span class="hmc" role="img" aria-label="${upto.filter(d => h.log[d] === 1).length} días hechos este mes">${upto.map(d => `<i class="${cls(h, d)}"></i>`).join('')}</span></div>`).join('')}</div>`;
 }
@@ -2097,7 +2097,7 @@ function weeksHTML(p) {
   const first = `${ym}-01`, last = `${ym}-${pad(dim(y, Number(ym.slice(5)) - 1))}`, mons = [];
   for (let d = mondayOf(first); d <= last; d = addDays(d, 7)) mons.push(d);
   const curI = Math.max(0, mons.findIndex(m => today >= m && today <= addDays(m, 6)));
-  return `<section class="summary"><p class="wktitle">${cap(parseISO(first).toLocaleDateString('es-ES', { month: 'long' }))}, semana a semana</p><div class="wkscroll" data-ym="${ym}" data-start="${mons[curI] && today.startsWith(ym) ? curI : 0}">${mons.map(m => weekPanelHTML(m, p.types)).join('')}</div>${mons.length > 1 ? '<p class="hint wkhint">Desliza para ver todas las semanas · toca un mes del año para cambiar</p>' : ''}</section>`;
+  return `<section class="summary"><h2 class="wkh">${cap(parseISO(first).toLocaleDateString('es-ES', { month: 'long' }))}, semana a semana</h2><div class="wkscroll" data-ym="${ym}" data-start="${mons[curI] && today.startsWith(ym) ? curI : 0}">${mons.map(m => weekPanelHTML(m, p.types)).join('')}</div>${mons.length > 1 ? '<p class="hint wkhint">Desliza para ver todas las semanas · toca un mes del año para cambiar</p>' : ''}</section>`;
 }
 let areasEdit = false;
 function areasHTML(p) {
@@ -2781,7 +2781,7 @@ const corto = t => { const a = String(t).split(/:| · | - /)[0].replace(/^(clase
 // En una sola línea: la letra se encoge para que quepa la palabra y, si ni así, van las siglas
 const oneLine = (i, w, h) => { const t = corto(i.title).match(/^\S+(?: (?:[IVX]+|\d+)(?=\s|$))?/)[0], fs = Math.min(15, (w - 5) / (t.length * .36)); return fs >= 11 ? [t, fs] : h >= 24 ? [corto(i.title), 12, 1] : [i.sig || siglas(i.title), 14]; };
 const calBlock = (i, top, compact, slim) => { const nl = i.nl || 1, hpx = Math.max(18, (i.e - i.s) / 60 * calPX - 2), drag = !i.ghost && !i.routine && !i.habit, one = slim && nl === 1 && hpx < 28 ? oneLine(i, slim, hpx) : null;
-  return `<button class="cblk${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}${(i.e - i.s) / 60 * calPX < 34 ? ' short' : (i.e - i.s) / 60 * calPX < 84 ? ' mid' : ''}${i.exam ? ' exam' : ''}${slim ? ' slim' : ''}${slim && hpx < 28 ? one?.[2] ? ' two' : ' one' : ''}${i.past ? ' past' : ''}" title="${esc(i.title)}" aria-label="${esc([i.title, i.sub, hhmm(i.s)].filter(Boolean).join(', '))}" style="top:${top(i.s)}px;height:${Math.max(18, (i.e - i.s) / 60 * calPX - 2)}px;left:calc(100% * ${i.lane / nl} + 1px);width:calc(100% / ${nl} - ${slim ? 3 : 5}px);--c:${i.color}${slim ? `;--ln:${Math.max(1, Math.floor(hpx / 14))}${one ? `;--fs:${one[1].toFixed(1)}px` : ''}` : ''}" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}"${drag ? ` data-cdrag="${i.id}" data-s="${i.s}" data-e="${i.e}"` : ''}>
+  return `<button class="cblk${i.done ? ' done' : ''}${i.ghost ? ' ghost' : ''}${(i.e - i.s) / 60 * calPX < 34 ? ' short' : (i.e - i.s) / 60 * calPX < 84 ? ' mid' : ''}${i.exam ? ' exam' : ''}${slim ? ' slim' : ''}${slim && nl > 1 ? ' lane' : ''}${slim && hpx < 28 ? one?.[2] ? ' two' : ' one' : ''}${i.past ? ' past' : ''}" title="${esc(i.title)}" aria-label="${esc([i.title, i.sub, hhmm(i.s)].filter(Boolean).join(', '))}" style="top:${top(i.s)}px;height:${Math.max(18, (i.e - i.s) / 60 * calPX - 2)}px;left:calc(100% * ${i.lane / nl} + 1px);width:calc(100% / ${nl} - ${slim ? 3 : 5}px);--c:${i.color}${slim ? `;--ln:${Math.max(1, Math.floor(hpx / 14))}${one ? `;--fs:${one[1].toFixed(1)}px` : ''}` : ''}" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}"${drag ? ` data-cdrag="${i.id}" data-s="${i.s}" data-e="${i.e}"` : ''}>
   ${drag ? '<i class="cres t" data-ch="t"></i>' : ''}<b>${slim ? esc(nl > 1 ? i.sig || siglas(i.title) : one ? one[0] : corto(i.title)) : `${i.flag ? '🚩 ' : ''}${esc(i.title)}`}</b>${!slim && i.sub ? `<small>${esc(i.sub)}</small>` : ''}${slim ? '' : `<small class="ctime">${hhmm(i.s)}${!compact && i.loc ? ' · 📍 ' + esc(i.loc) : ''}</small>`}${drag ? '<i class="cres b" data-ch="b"></i>' : ''}</button>`; };
 const wxTxt = (w, short) => w ? `<small class="wx" title="${w.max}° / ${w.min}°">${w.i}${short ? '' : ` ${w.max}°<span>/${w.min}°</span>`}</small>` : '';
 // Sin hora: las partes de una misma tarea ese día van juntas en una que se despliega
@@ -2836,7 +2836,7 @@ function calendarHTML(byCat) {
   if (calMode === 'dia') html += `<div class="lhead"><button class="btn ghost small calback" data-act="calmonth" data-d="${d}">‹ ${cap(x.toLocaleDateString('es-ES', { month: 'long' }))}</button><b>${cap(x.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' }))}</b></div>`;
   html += `<div class="weeknav"><button class="iconbtn" data-act="calprev" aria-label="Anterior">‹</button><strong>${title}</strong><button class="iconbtn" data-act="calnext" aria-label="Siguiente">›</button></div>`;
   const grid = calGridHTML(byCat, days); html = html.replace('%%SINHORA%%', () => calTog);
-  return html + grid + `<p class="hint" style="text-align:center">${calMode === 'semana' && innerWidth < 820 ? 'Toca el nombre de un día para verlo entero · ' : ''}Toca un hueco para apuntar algo, o mantén pulsado y arrastra para elegir las horas · mantén pulsada una tarea para moverla (o suéltala sin moverla para ver más opciones) · pellizca hacia arriba o abajo para ver las horas más grandes o más pequeñas</p>`;
+  return html + grid + `<p class="hint" style="text-align:center">${calMode === 'semana' && innerWidth < 820 ? 'Toca un día para verlo entero. ' : ''}Toca un hueco para apuntar algo y mantén pulsada una tarea para moverla.</p>`;
 }
 function calNav(n) {
   const d = calDate();
@@ -3181,7 +3181,7 @@ function groupHTML(parent, ms, k, whole) {
   return `<li class="task tgroup ${allDone ? 'done' : ''}" data-gid="${parent.id}" style="--c:${c}">
     <div class="row">
       <button class="check" data-act="gtoggle" data-ids="${ms.map(m => m.id).join(',')}" aria-label="Completar las ${ms.length} partes">${TICK('var(--surface)')}</button>
-      <div class="body" ${whole ? `data-act="details" data-id="${parent.id}"` : `data-act="gopen" data-key="${key}"`}><div class="t">${esc(parent.title)}</div><div class="meta">${cats.some(x => x.id === parent.cat) ? `<span class="catn" title="${esc(catOf(parent.cat).name)}"><span class="dot" style="background:${c}"></span></span>` : ''}${whole ? '' : `<span>${ms.filter(m => m.done).length}/${ms.length} partes hoy</span>`}<span class="prog"><span class="pbar"><i style="width:${pct}%"></i></span>${pr.done}/${pr.total} · ${pct}%</span></div></div>
+      <div class="body" ${whole ? `data-act="details" data-id="${parent.id}"` : `data-act="gopen" data-key="${key}"`}><div class="t">${esc(parent.title)}</div><div class="meta">${whole ? '' : `<span>${ms.filter(m => m.done).length}/${ms.length} partes hoy</span>`}<span class="prog"><span class="pbar"><i style="width:${pct}%"></i></span>${pr.done}/${pr.total} · ${pct}%</span></div></div>
       <button class="more chev${open ? ' open' : ''}" data-act="gopen" data-key="${key}" aria-label="Ver las partes" aria-expanded="${open}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     ${open ? `<ul class="gparts">${ms.map(m => `<li class="${m.done ? 'done' : ''}"><button class="check" data-act="toggle" data-id="${m.id}" aria-label="Completar: ${esc(m.title)}">${TICK('var(--surface)')}</button><span data-act="details" data-id="${m.id}">${esc(m.title)}${m.time ? `<small>${m.time}${m.endTime ? '–' + m.endTime : ''}</small>` : ''}</span>${rowActs(m.id, m.title)}</li>`).join('')}</ul>` : ''}
@@ -3321,7 +3321,7 @@ function timelineHTML(items, now, edit) {
     if (edit) {
       const drag = !i.routine && !i.habit;
       return `<div class="tl2i ${drag ? 'drag' : 'fixed'}${h < 44 ? ' short' : ''}" style="${pos}"${drag ? ` data-drag="${(i.move || i.ids).join(',')}" data-s="${i.s}" data-e="${i.e}"` : ''}>
-        ${drag ? '<span class="hdl t" data-h="t"></span>' : ''}<span class="dot" style="background:${i.color}"></span>${itemText(i)}<small class="tlt">${hhmm(i.s)}–${hhmm(i.e)}</small>${drag ? '<span class="hdl b" data-h="b"></span>' : ''}</div>`;
+        ${drag ? '<span class="hdl t" data-h="t"></span>' : ''}<span class="dot" style="background:${i.color}"></span>${itemText(i.routine ? { ...i, sub: '' } : i)}<small class="tlt">${hhmm(i.s)}–${hhmm(i.e)}</small>${drag ? '<span class="hdl b" data-h="b"></span>' : ''}</div>`;
     }
     return `<div class="tl2i ${st}${i.more ? ' more' : ''}${h < 44 ? ' short' : ''}" style="${pos};--c:${i.color}">${ckBtn(i)}<span class="tlb" data-act="${i.routine ? 'rdetails' : i.habit ? 'hedit' : 'details'}" data-id="${i.id}">${itemText(i, st === 'now' ? `hasta las ${hhmm(i.e)}` : st === 'past' ? 'terminó a las ' + hhmm(i.e) : `${hhmm(i.s)}–${hhmm(i.e)}`)}</span></div>`;
   }).join('') + '</div>';
@@ -3332,8 +3332,8 @@ const hhmm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return pad(Math.
 function hoyEditHTML(items, extras) {
   const loose = extras.filter(x => !x.done);
   return `<div class="hoyhead"><b>Editar hoy</b><button class="btn primary small" data-act="hoysave">Guardar</button></div>
-    <button class="btn block" type="button" data-act="organize" style="margin-bottom:8px">✨ Organizar: darles hora o traer de Sin fecha</button>
-    <p class="hint" style="margin:0 2px 8px">Toca una tarea para cambiar su hora. Mantén pulsado y arrastra para moverla; tira de su borde de arriba o de abajo para alargarla o acortarla. Para quitarle la hora, arrástrala a “Quitar hora”.</p>
+    <button class="btn block" type="button" data-act="organize" style="margin-bottom:8px">✨ Organizar mis tareas</button>
+    <p class="hint" style="margin:0 2px 8px">Toca una tarea para cambiar su hora o mantenla pulsada para moverla. Tira de sus bordes para alargarla o acortarla.</p>
     ${loose.length ? `<h2 class="group"><span>Sin hora</span><span>${loose.length}</span></h2><div class="xchips">${loose.map(x => `<span class="xchip" data-xdrag="${(x.move || x.ids).join(',')}"><span class="dot" style="background:${x.color}"></span>${esc(x.title)}${x.sub ? ` · <small>${esc(x.sub)}</small>` : ''}</span>`).join('')}</div>` : ''}
     ${timelineHTML(items, toMin(nowHM()), true)}`;
 }
@@ -3841,7 +3841,7 @@ function studyHTML(byCat) {
 }
 function listViewHTML(byCat) {
   const k = listSel;
-  const head = () => `<div class="lhead"><button class="btn ghost small" data-act="lback">‹ ${k.startsWith('p:') ? 'Proyectos' : /^[ft]:/.test(k) ? 'Mis listas' : 'Listas'}</button><b>${esc(listTitle(k))}</b></div>`;
+  const head = () => `<div class="lhead"><button class="btn ghost small" data-act="lback">‹ ${k.startsWith('p:') ? 'Proyectos' : /^[ft]:/.test(k) ? 'Mis listas' : 'Listas'}</button></div>`;
   if (k === 'proyectos') return { html: head() + misProyectosHTML(), count: 0, doneCount: 0 };
   if (k === 'mias') return { html: head() + misListasHTML(), count: 0, doneCount: 0 };
   if (k === 'compra') return { html: head() + shopHTML(), count: 0, doneCount: 0 };
@@ -3861,7 +3861,7 @@ function listViewHTML(byCat) {
 }
 function projHeadHTML(p) {
   const s = projStats(p.id), pct = s.total ? Math.round(s.done / s.total * 100) : 0;
-  return `<div class="phead" style="--c:${colorVar(p.color)}"><div class="pht"><b>${p.done ? '✓ ' : ''}${esc(p.name)}</b><button class="iconbtn" data-act="pedit" data-id="${p.id}" aria-label="Editar proyecto">${PENCIL}</button></div>
+  return `<div class="phead" style="--c:${colorVar(p.color)}"><div class="pht"><b>${p.done ? '✓ Terminado' : 'Proyecto'}</b><button class="iconbtn" data-act="pedit" data-id="${p.id}" aria-label="Editar proyecto">${PENCIL}</button></div>
     ${p.due ? `<small>📅 ${longDate(p.due)}${p.done ? '' : ' · ' + dueTxt(p.due)}</small>` : ''}
     <div class="dprog"><span class="pbar"><i style="width:${pct}%"></i></span>${s.done}/${s.total} tareas · ${pct}%</div>
     ${p.notes ? `<p class="dnotes">${esc(p.notes)}</p>` : ''}</div>`;
@@ -5354,7 +5354,6 @@ function taskHTML(x, o = {}) {
   const pct = o => o.total ? Math.round(o.done / o.total * 100) : 0;
   const proj = x.project && view !== 'sinfecha' ? projects.find(p => p.id === x.project) : null, age = ageOn(x, x.date);
   const meta = [
-    cats.some(k => k.id === x.cat) ? `<span class="catn" title="${esc(cat.name)}"><span class="dot" style="background:${c}"></span></span>` : '',
     x.flag ? '<span class="flag" title="Con bandera">🚩</span>' : '',
     x.status === 'doing' && !x.done ? '<span class="doing">▶ Haciendo</span>' : '',
     age ? `<span>🎂 ${age}</span>` : '',
@@ -5371,7 +5370,7 @@ function taskHTML(x, o = {}) {
     (x.photos || []).length ? `<span>🖼 ${x.photos.length}</span>` : '',
     (x.links || []).length ? `<span>🔗 ${x.links.length}</span>` : '',
   ].join('');
-  return `<li class="task ${x.done ? 'done' : ''}${o.sub ? ' nsub' : ''}${o.kids ? ' haskids' : ''}" data-id="${x.id}" style="--c:${c}">
+  return `<li class="task ${x.done ? 'done' : ''}${o.sub ? ' nsub' : ''}${o.kids ? ' haskids' : ''}${meta ? '' : ' solo'}" data-id="${x.id}" style="--c:${c}">
     <div class="swipe-bg" aria-hidden="true">
       <span class="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>${x.done ? 'Pendiente' : 'Hecha'}</span>
       <span class="r">Borrar<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>
