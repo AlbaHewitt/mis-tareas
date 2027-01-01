@@ -108,6 +108,7 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 - **Búsqueda en todo**: la lupa busca en tareas, notas, proyectos, libros, películas, la compra y los hábitos.
 - **Notas privadas**: el candado 🔓 de una nota hace que solo se abra con Face ID (o Touch ID o el código del dispositivo). Es un candado en el dispositivo: la nota sigue guardada en tu cuenta y en la copia de seguridad.
 - **Listas reutilizables**: en una nota con casillas, “↺ Desmarcar todo” o “⧉ Hacer una copia”. En la Compra, “Añadir desde una lista de Notas”.
+- **Tu año en números** (Progreso): apuntas lo que quieras contar del año, en veces o en tiempo, poniendo el total, sumando o calculándolo (“20 minutos, 2 veces a la semana”). “Mi 2026” lo enseña a pantalla completa junto con lo que la app ya sabe (días, tareas, hábito del año, libros…) y lo guarda como imagen. En enero se abre por el año que acaba de terminar. Cada cosa guarda su total de cada año en `wraps`.
 - **Hoy, sin ruido**: el día en una lista compacta, con lo de ahora destacado (“quedan 50 min”) y los huecos libres en una línea (tocar uno apunta algo ahí); debajo, Sin hora (con lo de otros días en rojo) y los hábitos de hoy, que se marcan ahí mismo. La línea de horas sale al pulsar Editar. Para apuntar, el botón +.
 - **Progreso más corto**: “Tu progreso” junta el año (toca un mes), ese mes y sus semanas (deslizando). “Concentración” va dentro de “Tiempo dedicado”.
 - **Filtro de categorías**: con el embudo de arriba, solo cuando lo necesitas. “Sincronizado” solo sale si hay algún problema.

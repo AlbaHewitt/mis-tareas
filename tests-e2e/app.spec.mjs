@@ -687,6 +687,7 @@ test('Sin fecha: no sale lo que tiene fecha, tampoco una tarea grande con partes
 });
 
 test('Estudio se vacía una sola vez: todo a la papelera (exámenes aparte), el resto no se toca y se puede recuperar', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00+01:00'));
   await page.evaluate(() => { const L = [{ id: 'P', title: 'Cálculo III', cat: 'estudio', date: '' }, { id: 'p1', title: 'Tema 1', cat: 'estudio', parentId: 'P', date: '2026-12-05', done: true, doneAt: 1796500000000, ptsDay: '2026-12-05' }, { id: 'p2', title: 'Tema 2', cat: 'estudio', parentId: 'P', date: '2030-01-05' },
       { id: 'E', title: 'Examen de GAP', cat: 'estudio', kind: 'evento', date: '2030-01-12', time: '10:00' }, { id: 'c', title: 'Fregar', cat: 'casa', date: '' }, { id: 'n', title: 'Nueva de estudio', cat: 'estudio', date: '', created: 1900000000000 }];
     localStorage.setItem('mis-tareas-v1', JSON.stringify(L.map((t, i) => ({ done: false, created: i + 1, ...t })))); });
@@ -735,4 +736,30 @@ test('Hábitos: tocar el nombre lo edita, «He caído» se marca y se quita, y l
   for (let i = 0; i < 3; i++) await v.locator('.hcheck').click();
   await expect(v.locator('.dots i.on')).toHaveCount(1); await expect(page.locator('#todayLabel')).toHaveText('1 de 2 hoy');
   await q.locator('.hname').click(); await expect(page.locator('#hName')).toHaveValue('Scrollear');
+});
+
+test('Tu año en números: se apunta por total o calculando, se suma, se ve a pantalla completa y se guarda como imagen', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-01T12:00:00+01:00'));
+  await page.evaluate(() => localStorage.setItem('mis-tareas-v1', JSON.stringify([1, 2, 3].map(i => ({ id: 'a' + i, title: 'Pasar la aspiradora', cat: 'casa', date: '2026-10-0' + i, time: '10:00', endTime: '10:20', done: true, doneAt: +new Date(`2026-10-0${i}T12:00`), created: i })))));
+  await page.reload(); await tab(page, 'hechas').click();
+  const card = page.locator('[data-pc="wrap"]'); await expect(card).toContainText('2026'); // en enero, el año que acaba de terminar
+  await card.locator('[data-act="wrapnew"]').click();
+  await page.locator('#wpName').fill('flexiones'); await page.locator('#wpN').fill('3650'); await page.locator('#wpUnit').fill('flexiones'); await page.locator('#wrapSheet [type=submit]').click();
+  await expect(card.locator('.wrow', { hasText: 'Flexiones' })).toContainText('3.650');
+  // Calculado: 20 minutos, 2 veces a la semana; y avisa de lo que ya hay en tus tareas
+  await card.locator('[data-act="wrapnew"]').click(); await page.locator('#wpName').fill('Aspiradora'); await page.locator('[data-wk="tiempo"]').click();
+  await expect(page.locator('#wpFound')).toContainText('1 h'); await page.locator('[data-wm="calc"]').click();
+  await page.locator('#wpEach').fill('20'); await page.locator('#wpTimes').fill('2'); await expect(page.locator('#wpOut')).toContainText('34 h 46 min'); await page.locator('#wrapSheet [type=submit]').click();
+  await card.getByRole('button', { name: 'Sumar a Flexiones' }).click(); await page.locator('#wpN').fill('50'); await expect(page.locator('#wpOut')).toContainText('3.700'); await page.locator('#wrapSheet [type=submit]').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-wraps')).map(w => w.y['2026']))).toEqual([3700, 2086]);
+  await page.reload(); await tab(page, 'hechas').click(); await card.locator('[data-act="wrapplay"]').click();
+  const v = page.locator('#wrapView'), next = v.locator('.wnext'); await expect(v).toContainText('2026');
+  await next.click(); await expect(v).toContainText('Días con algo hecho'); await next.click(); await expect(v).toContainText('3.700'); await expect(v).toContainText('Más o menos 10 al día');
+  await v.locator('.wprev').click(); await expect(v).toContainText('Días con algo hecho');
+  for (let i = 0; i < 9 && await next.isEnabled(); i++) await next.click();
+  await page.evaluate(() => { navigator.canShare = () => false; }); // en el iPhone se abre el menú de compartir; aquí, se descarga
+  const dl = page.waitForEvent('download'); await v.locator('[data-w="image"]').click(); expect((await dl).suggestedFilename()).toBe('mi-2026.png');
+  await v.locator('.wx').click(); await expect(v).toBeHidden();
+  // En 2027 se empieza de cero con las mismas cosas
+  await card.locator('[data-act="wrapyear"][data-d="1"]').click(); await expect(card.locator('.wrow')).toHaveCount(0); await expect(card.locator('.wother .chip')).toHaveText(['+ Flexiones', '+ Aspiradora']);
 });

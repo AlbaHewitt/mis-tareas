@@ -78,3 +78,16 @@ test('textos: duración, etiquetas y repetición', () => {
   assert.equal(L.repeatLabel({ repeat: 'mensual', monthDay: -1 }), 'Último día de cada mes');
   assert.equal(L.esc('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
 });
+
+test('tu año en números: totales, números grandes, frases y cuadraditos', () => {
+  assert.equal(L.yearTotal(20, 2, 'semana', 12), 2086);
+  assert.equal(L.yearTotal(10, 1, 'dia', 12), 3650);
+  assert.equal(L.yearTotal(30, 4, 'mes', 6), 720);
+  assert.equal(L.yearTotal(15, 40, 'total', 3), 600);
+  assert.equal(L.miles(3650), '3.650'); assert.equal(L.miles(1234567), '1.234.567'); assert.equal(L.miles(2.5), '2,5'); assert.equal(L.miles(40), '40');
+  assert.equal(L.yearBig('tiempo', 45), '45 min'); assert.equal(L.yearBig('tiempo', 1040), '17 h 20 min'); assert.equal(L.yearBig('tiempo', 7230), '121 h'); assert.equal(L.yearBig('veces', 3650), '3.650');
+  assert.equal(L.yearFact('veces', 3650, '', 365), 'Más o menos 10 al día, todos los días.'); assert.equal(L.yearFact('veces', 52, '', 365), 'Más o menos 1 a la semana.');
+  assert.equal(L.yearFact('veces', 5, '', 365), '1 cada 73 días.'); assert.equal(L.yearFact('tiempo', 1040, '', 365), 'Como ver 8 películas seguidas.'); assert.equal(L.yearFact('tiempo', 4320, '', 365), 'Son 3 días enteros, con sus noches.');
+  assert.deepEqual(L.yearSquares('veces', 3650), { each: 50, label: '50', n: 73 }); assert.deepEqual(L.yearSquares('tiempo', 1040), { each: 10, label: '10 minutos', n: 104 });
+  assert.equal(L.daysOfYear(2028), 366);
+});

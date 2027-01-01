@@ -3,7 +3,7 @@ import { startIcons, noEmoji, icon } from './iconos.js';
 import { parseQuick, fold } from './parse.js';
 import { toICS, googleURL } from './cal.js';
 import { parseICS, parseCSV, rowsToTasks, linesToTitles, toCSV } from './io.js';
-import { DAY_ORDER, DAY_LETTER, MONTHS_SHORT, normTag, pad, isoDate, todayISO, parseISO, addDays, dim, mondayOf, toMin, uid, esc, cap, monthDate, stepDate, nextDate, alignStart, friendlyDate, longDate, repeatLabel, durationMin, isLate, habitOK, PERIODIC, periodStart, periodCount, prevPeriod, applies, habitStreak, habitBest, wakeTarget, fmtDur, judgeSleep, nowHM, isoWeek, SHOP_SECS, shopSection, shopKey } from './logic.js';
+import { DAY_ORDER, DAY_LETTER, MONTHS_SHORT, normTag, pad, isoDate, todayISO, parseISO, addDays, dim, mondayOf, toMin, uid, esc, cap, monthDate, stepDate, nextDate, alignStart, friendlyDate, longDate, repeatLabel, durationMin, isLate, habitOK, PERIODIC, periodStart, periodCount, prevPeriod, applies, habitStreak, habitBest, wakeTarget, fmtDur, judgeSleep, nowHM, isoWeek, SHOP_SECS, shopSection, shopKey, miles, yearTotal, daysOfYear, yearBig, yearFact, yearSquares } from './logic.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const COLORS = ['violeta', 'naranja', 'verde', 'azul', 'gris', 'rosa', 'rojo', 'amarillo', 'turquesa', 'marron'];
@@ -20,7 +20,7 @@ const $ = s => document.querySelector(s);
 
 let tasks = [];
 // Proyectos, lista de la compra y notas
-let projects = [], shop = [], notes = [], trash = [], goals = [];
+let projects = [], shop = [], notes = [], trash = [], goals = [], wraps = [];
 let cats = DEFAULT_CATS;
 let habits = [];
 let stats = { focus: {} };
@@ -69,7 +69,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '59';
+document.documentElement.dataset.v = '60';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -261,7 +261,10 @@ const cleanTrash = r => ({ kind: ['task', 'note', 'proj', 'habit'].includes(r.ki
 const cleanGoal = g => ({ title: String(g.title || '').slice(0, 120), kind: ['manual', 'books', 'movies', 'habit', 'tag', 'projects'].includes(g.kind) ? g.kind : 'manual', target: Math.max(1, Math.min(1e7, Number(g.target) || 1)),
   unit: String(g.unit || '').slice(0, 20), cur: Math.max(0, Math.min(1e7, Number(g.cur) || 0)), ref: String(g.ref || '').slice(0, 80), projects: (Array.isArray(g.projects) ? g.projects : []).map(String).slice(0, 30),
   year: Number(g.year) || new Date().getFullYear(), order: Number(g.order) || Date.now() });
-const ROWS = { projects: [() => projects, v => { projects = v; }, cleanProject], shop: [() => shop, v => { shop = v; }, cleanShop], notes: [() => notes, v => { notes = v; }, cleanNote], trash: [() => trash, v => { trash = v; }, cleanTrash], goals: [() => goals, v => { goals = v; }, cleanGoal] };
+// Tu año en números: cada cosa guarda su total de cada año (veces, o minutos si es tiempo)
+const cleanWrap = w => ({ title: String(w.title || '').slice(0, 60), kind: w.kind === 'tiempo' ? 'tiempo' : 'veces', unit: String(w.unit || '').slice(0, 20), order: Number(w.order) || Date.now(),
+  y: Object.fromEntries(Object.entries(w.y && typeof w.y === 'object' ? w.y : {}).filter(([k, v]) => /^\d{4}$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Math.min(1e8, Number(v))])) });
+const ROWS = { projects: [() => projects, v => { projects = v; }, cleanProject], shop: [() => shop, v => { shop = v; }, cleanShop], notes: [() => notes, v => { notes = v; }, cleanNote], trash: [() => trash, v => { trash = v; }, cleanTrash], goals: [() => goals, v => { goals = v; }, cleanGoal], wraps: [() => wraps, v => { wraps = v; }, cleanWrap] };
 // La compra, si está compartida, vive en shared/<código>/shop en vez de en tu cuenta
 let shopCode = null;
 const rowRef = (coll, id) => coll === 'shop' && shopCode ? store.fb.doc(store.fb.db, 'shared', shopCode, 'shop', id) : store.ref(coll, id);
@@ -356,7 +359,7 @@ async function initStore() {
   auth.onAuthStateChanged(a, user => {
     unsubs.forEach(u => u()); unsubs = [];
     if (!user) {
-      store.fb = null; store.user = null; tasks = []; salud = {}; for (const k in shelf) shelf[k].items = []; cats = DEFAULT_CATS; habits = []; stats = { focus: {} }; extra = { mood: {}, filters: [], garden: [], prefs: {} }; projects = []; shop = []; notes = []; trash = []; goals = []; trashChecked = false; cloudTasks = cloudPrefs = studyBusy = false; fileCache.clear(); loaded = false;
+      store.fb = null; store.user = null; tasks = []; salud = {}; for (const k in shelf) shelf[k].items = []; cats = DEFAULT_CATS; habits = []; stats = { focus: {} }; extra = { mood: {}, filters: [], garden: [], prefs: {} }; projects = []; shop = []; notes = []; trash = []; goals = []; wraps = []; trashChecked = false; cloudTasks = cloudPrefs = studyBusy = false; fileCache.clear(); loaded = false;
       $('#login').hidden = false; $('#logoutBtn').hidden = true;
       render(); return;
     }
@@ -1577,7 +1580,7 @@ const matches = (t, q) => q.startsWith('@') ? (t.tags || []).some(g => g.startsW
 async function exportBackup(full) {
   const name = `mis-tareas-copia${full ? '-completa' : ''}-${todayISO()}.json`;
   const data = { app: 'mis-tareas', version: 2, exported: new Date().toISOString(),
-    tasks: tasks.map(t => ({ id: t.id, ...clean(t) })), habits, cats, stats, templates, books: shelf.books.items, movies: shelf.movies.items, projects, shop, notes, goals };
+    tasks: tasks.map(t => ({ id: t.id, ...clean(t) })), habits, cats, stats, templates, books: shelf.books.items, movies: shelf.movies.items, projects, shop, notes, goals, wraps };
   if (full) {
     const ids = [...new Set([...notes.flatMap(n => n.photos), ...tasks.flatMap(t => t.photos || [])])];
     data.files = {}; for (const id of ids) { const d = await getFile(id); if (d) data.files[id] = d; }
@@ -2100,6 +2103,7 @@ $('#list').addEventListener('change', e => {
 // Concentración por asignatura: las partes cuentan para su tarea grande (p. ej. "Examen Geometría")
 // ---------- Progreso a tu gusto: orden, qué apartados se ven y su color ----------
 const PCARDS = [
+  ['wrap', 'Tu año en números', null, () => wrapHTML()],
   ['progreso', 'El año', null, p => progCalHTML(p)],
   ['tiempo', 'Tiempo dedicado', null, () => timeHTML()],
   ['semanas', 'Semana a semana', null, p => weeksHTML(p)],
@@ -2117,12 +2121,14 @@ const LEVELS = { progreso: TYPE_LV, semana: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
 const levelCols = (P, id) => LEVELS[id].map((_, i) => (P.levels?.[id] || [])[i] || RAINBOW[i]);
 function progOrder() {
   const o = [...new Set(progPrefs().order.map(id => ['semana', 'mes', 'ano'].includes(id) ? 'progreso' : id))].filter(id => PCARDS.some(c => c[0] === id));
-  return [...o, ...PCARDS.map(c => c[0]).filter(id => !o.includes(id))].map(id => PCARDS.find(c => c[0] === id));
+  // Lo que aún no has colocado va al final, menos Tu año en números, que empieza arriba
+  const rest = PCARDS.map(c => c[0]).filter(id => !o.includes(id));
+  return [...rest.filter(id => id === 'wrap'), ...o, ...rest.filter(id => id !== 'wrap')].map(id => PCARDS.find(c => c[0] === id));
 }
 const cardOn = c => !progPrefs().off.includes(c[0]) && (!c[2] || on(c[2]));
 function saveProg(p) { extra.prefs = { ...extra.prefs, prog: p }; store.saveExtra('prefs').catch(writeFailed); render(); if (!$('#progSheet').hidden) renderProgSheet(); }
 // ¿Hay algo que contar? (si no, Progreso no enseña paneles llenos de ceros)
-const hasProgress = () => Object.keys(salud).length > 0 || tasks.some(t => t.done) || !!extra.prefs?.diasEstudio?.length || habits.some(h => Object.keys(h.log || {}).length) || goals.length > 0;
+const hasProgress = () => Object.keys(salud).length > 0 || tasks.some(t => t.done) || !!extra.prefs?.diasEstudio?.length || habits.some(h => Object.keys(h.log || {}).length) || goals.length > 0 || wraps.length > 0;
 function progresoHTML() {
   const P = progPrefs(), p = buildProgress();
   const cards = progOrder().filter(cardOn).map(c => {
@@ -3508,6 +3514,7 @@ document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const tg = e.target;
   if (tg.closest?.('input, textarea, select, [contenteditable]')) { if (e.key === 'Escape') tg.blur(); return; }
+  if (!$('#wrapView').hidden) { if (e.key === 'Escape') closeWrap(); else if (['ArrowRight', ' ', 'Enter'].includes(e.key) && !tg.closest?.('button')) { e.preventDefault(); wrapGo(1); } else if (e.key === 'ArrowLeft') wrapGo(-1); return; }
   if (!$('#drawPad').hidden) return;
   if (!$('#photoView').hidden) { if (e.key === 'Escape') closeViewer(); return; }
   const sheetOpen = document.querySelector('.sheet.show');
@@ -4559,6 +4566,143 @@ $('#mgDel').addEventListener('click', () => {
   closeSheets(); render();
 });
 
+// ---------- Tu año en números (al estilo del resumen del año de las apps de música) ----------
+let wrapY = null, wrapId = null, wrapKind = 'veces', wrapMode = 'total', wrapPer = 'semana', wrapDel = false;
+const thisYear = () => Number(todayISO().slice(0, 4));
+// En enero se abre por el año que acaba de terminar
+const wrapYear = () => wrapY || (todayISO().slice(5, 7) === '01' ? thisYear() - 1 : thisYear());
+const wrapDays = y => y === thisYear() ? Math.max(1, Math.round((parseISO(todayISO()) - parseISO(`${y}-01-01`)) / 864e5) + 1) : daysOfYear(y);
+const wrapRows = y => wraps.filter(w => w.y[y]).sort((a, b) => a.order - b.order);
+const wrapUnit = (w, n) => w.kind === 'tiempo' ? '' : w.unit || (n === 1 ? 'vez' : 'veces');
+// "Flexiones: 3.650 flexiones" sobra: si se llama igual, solo el número
+const wrapUnit1 = (w, n) => w.unit && fold(w.unit) === fold(w.title) ? '' : wrapUnit(w, n);
+function wrapHTML() {
+  const y = wrapYear(), rows = wrapRows(y), other = wraps.filter(w => !w.y[y]).sort((a, b) => a.order - b.order), show = rows.length || wrapAuto(y).length;
+  return `<section class="summary"><div class="rato-head"><h2>Tu año en números</h2><span class="wyear"><button type="button" class="pyear" data-act="wrapyear" data-d="-1" aria-label="Año anterior">‹</button>${y}<button type="button" class="pyear" data-act="wrapyear" data-d="1" aria-label="Año siguiente"${y >= thisYear() ? ' disabled' : ''}>›</button></span></div>
+    ${show ? `<button class="wplay" data-act="wrapplay"><span><b>Mi ${y}</b><small>Verlo a pantalla completa</small></span><span class="wgo" aria-hidden="true">›</span></button>` : ''}
+    ${rows.map(w => `<div class="wrow"><button class="wname" data-act="wrapedit" data-id="${w.id}" aria-label="Editar ${esc(w.title)}"><span>${esc(w.title)}</span><b>${yearBig(w.kind, w.y[y])}${wrapUnit1(w, w.y[y]) ? ` <small>${esc(wrapUnit1(w, w.y[y]))}</small>` : ''}</b></button><button class="iconbtn" data-act="wrapadd" data-id="${w.id}" aria-label="Sumar a ${esc(w.title)}">${icon('plus')}</button></div>`).join('')
+      || `<p class="hint">Apunta cosas de ${y} que te haga gracia contar: las flexiones que has hecho, el tiempo que has pasado la aspiradora…</p>`}
+    ${other.length ? `<div class="chips wrap wother">${other.map(w => `<button class="chip" data-act="wrapedit" data-id="${w.id}">+ ${esc(w.title)}</button>`).join('')}</div>` : ''}
+    <button class="hnew" data-act="wrapnew">${icon('plus')} Añadir algo de ${y}</button></section>`;
+}
+// Lo que la app ya sabe de ese año, sin que apuntes nada
+const doneDay = t => t.ptsDay || (t.doneAt ? isoDate(new Date(t.doneAt)) : '') || t.date || '';
+const spentOn = (t, y) => Object.entries(t.focusLog || {}).filter(([d]) => d.startsWith(y)).reduce((s, [, v]) => s + v, 0) || (t.done && doneDay(t).startsWith(y) ? durationMin(t) || Number(t.minutes) || 0 : 0);
+function wrapAuto(year) {
+  const y = String(year), out = [], T = dayTypes(), today = todayISO(), days = Object.keys(T).filter(d => d.startsWith(y) && d <= today), leaf = tasks.filter(t => !children(t.id).length);
+  if (days.length) out.push({ id: 'dias', title: 'Días con algo hecho', big: miles(days.length), unit: days.length === 1 ? 'día' : 'días', fact: `De los ${wrapDays(year)} ${year === thisYear() ? 'que van de año' : 'del año'}.`, days: new Set(days) });
+  const done = leaf.filter(t => t.done && doneDay(t).startsWith(y)).length;
+  if (done) out.push({ id: 'tareas', title: 'Tareas hechas', big: miles(done), unit: done === 1 ? 'tarea' : 'tareas', fact: yearFact('veces', done, '', wrapDays(year)), sq: yearSquares('veces', done) });
+  const by = {}; leaf.forEach(t => { const m = spentOn(t, y); if (m) { const r = t.parentId ? tasks.find(p => p.id === t.parentId) || t : t; by[r.cat || ''] = (by[r.cat || ''] || 0) + m; } });
+  const top = Object.entries(by).filter(([c]) => c).sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] >= 60) out.push({ id: 'tiempo', title: `Lo que más tiempo te ha llevado: ${catOf(top[0]).name}`, big: yearBig('tiempo', top[1]), unit: '', fact: yearFact('tiempo', top[1]), sq: yearSquares('tiempo', top[1]) });
+  const hab = habits.filter(h => h.kind === 'build' || h.kind === 'quit').map(h => [h.name, Object.entries(h.log || {}).filter(([d, v]) => v === 1 && d.startsWith(y)).length]).sort((a, b) => b[1] - a[1])[0];
+  if (hab && hab[1] >= 5) out.push({ id: 'habito', title: `Tu hábito del año: ${hab[0]}`, big: miles(hab[1]), unit: 'días', fact: '', sq: yearSquares('veces', hab[1]) });
+  [['books', 'Libros leídos', 'libro', 'libros'], ['movies', 'Películas vistas', 'película', 'películas']].forEach(([k, title, one, many]) => { const l = shelf[k].items.filter(b => b.status === 'read' && (b.finished || '').startsWith(y)); if (l.length) out.push({ id: k, title, big: String(l.length), unit: l.length === 1 ? one : many, fact: l.slice(0, 3).map(b => b.title).join(', ') + (l.length > 3 ? '…' : ''), sq: yearSquares('veces', l.length) }); });
+  return out;
+}
+// Si algo con ese nombre ya está en tus tareas o hábitos, se puede usar lo que salga de ahí
+function wrapFound(name, y) {
+  const stem = s => fold(s).split(/[^a-z0-9ñ]+/).filter(w => w.length > 3 && !/^(para|pasar|hacer|limpiar|poner|este|esta|todo|toda|veces|tiempo|horas)$/.test(w)).map(w => w.replace(/(es|s)$/, '')), ws = stem(name); if (!ws.length) return null;
+  const hit = s => { const l = stem(s); return ws.every(w => l.some(x => x === w)); }, ys = String(y);
+  const ts = tasks.filter(t => t.done && doneDay(t).startsWith(ys) && hit(t.title)), hd = habits.filter(h => hit(h.name || '')).reduce((s, h) => s + Object.entries(h.log || {}).filter(([d, v]) => v === 1 && d.startsWith(ys)).length, 0);
+  const veces = ts.length + hd, min = ts.reduce((s, t) => s + spentOn(t, ys), 0);
+  return veces ? { veces, min } : null;
+}
+function openWrapSheet(id, mode) {
+  const w = id ? wraps.find(x => x.id === id) : null, y = wrapYear(), cur = w?.y[y] || 0;
+  wrapId = w ? w.id : null; wrapKind = w ? w.kind : 'veces'; wrapMode = mode || 'total'; wrapPer = 'semana'; wrapDel = false;
+  $('#wpTitle').textContent = w ? w.title : `Algo de ${y}`; $('#wpName').value = w ? w.title : ''; $('#wpUnit').value = w ? w.unit : '';
+  $('#wpN').value = cur && wrapKind === 'veces' && wrapMode !== 'suma' ? cur : ''; $('#wpH').value = cur && wrapKind === 'tiempo' && wrapMode !== 'suma' ? Math.floor(cur / 60) || '' : ''; $('#wpM').value = cur && wrapKind === 'tiempo' && wrapMode !== 'suma' ? Math.round(cur % 60) || '' : '';
+  $('#wpEach').value = ''; $('#wpTimes').value = ''; $('#wpMonths').value = y === thisYear() ? Number(todayISO().slice(5, 7)) : 12;
+  $('#wpDel').hidden = !w; $('#wpDel').textContent = 'Borrar'; $('#wpMsg').hidden = true;
+  renderWrapForm(); openSheet('#wrapSheet');
+  setTimeout(() => (w ? wrapKind === 'tiempo' ? $('#wpH') : $('#wpN') : $('#wpName')).focus(), 60);
+}
+const wpVal = id => Math.max(0, Number(String($(id).value).replace(',', '.')) || 0);
+const wrapAmount = () => wrapMode === 'calc' ? yearTotal(wrapKind === 'tiempo' ? wpVal('#wpEach') : wpVal('#wpEach') || 1, wpVal('#wpTimes'), wrapPer, wpVal('#wpMonths') || 1) : wrapKind === 'tiempo' ? wpVal('#wpH') * 60 + wpVal('#wpM') : wpVal('#wpN');
+function renderWrapForm() {
+  const y = wrapYear(), w = wraps.find(x => x.id === wrapId), cur = w && w.kind === wrapKind ? w.y[y] || 0 : 0, time = wrapKind === 'tiempo', calc = wrapMode === 'calc', chip = (k, v, l, on) => `<button type="button" class="chip" aria-pressed="${on}" data-${k}="${v}">${l}</button>`;
+  if (!cur && wrapMode === 'suma') wrapMode = 'total';
+  $('#wpKinds').innerHTML = chip('wk', 'veces', 'En veces', !time) + chip('wk', 'tiempo', 'En tiempo', time);
+  $('#wpModes').innerHTML = (cur ? chip('wm', 'suma', 'Sumar', wrapMode === 'suma') : '') + chip('wm', 'total', `El total de ${y}`, wrapMode === 'total') + chip('wm', 'calc', 'Calcularlo', calc);
+  $('#wpPers').innerHTML = [['dia', 'al día'], ['semana', 'a la semana'], ['mes', 'al mes'], ['total', 'en total']].map(([k, l]) => chip('wp', k, l, wrapPer === k)).join('');
+  $('#wpUnitF').hidden = time; $('#wpNF').hidden = calc || time; $('#wpTF').hidden = calc || !time; $('#wpCalc').hidden = !calc; $('#wpMonthsF').hidden = wrapPer === 'total';
+  $('#wpEachL').textContent = time ? 'Minutos cada vez' : 'Cuántas cada vez'; $('#wpEach').placeholder = time ? '20' : '15';
+  const n = wrapAmount(), sum = wrapMode === 'suma' ? cur + n : n, unit = time ? '' : ' ' + ($('#wpUnit').value.trim() || 'veces');
+  $('#wpOut').textContent = calc ? (n ? `En ${y}, más o menos ${yearBig(wrapKind, n)}${unit}` : '') : wrapMode === 'suma' ? `Llevas ${yearBig(wrapKind, cur)}${unit}${n ? ` y pasarás a ${yearBig(wrapKind, sum)}` : ''}` : '';
+  const f = wrapFound($('#wpName').value, y), v = f && (time ? f.min : f.veces);
+  $('#wpFound').hidden = !v || (v === n && wrapMode === 'total'); if (v) { $('#wpFound').dataset.v = v; $('#wpFound').innerHTML = `<span>En tus tareas y hábitos de ${y} sale ${yearBig(wrapKind, v)}${time ? '' : v === 1 ? ' vez' : ' veces'}</span><b>Usarlo</b>`; }
+}
+$('#wrapSheet').addEventListener('input', () => { $('#wpMsg').hidden = true; renderWrapForm(); });
+$('#wrapSheet').addEventListener('click', e => {
+  const b = e.target.closest('[data-wk], [data-wm], [data-wp]');
+  if (b) { if (b.dataset.wk) wrapKind = b.dataset.wk; if (b.dataset.wm) { wrapMode = b.dataset.wm; if (wrapMode === 'suma') ['#wpN', '#wpH', '#wpM'].forEach(i => { $(i).value = ''; }); } if (b.dataset.wp) wrapPer = b.dataset.wp; renderWrapForm(); return; }
+  if (e.target.closest('#wpFound')) { const v = Number($('#wpFound').dataset.v); wrapMode = 'total'; if (wrapKind === 'tiempo') { $('#wpH').value = Math.floor(v / 60) || ''; $('#wpM').value = v % 60 || ''; } else $('#wpN').value = v; renderWrapForm(); }
+});
+$('#wrapSheet').addEventListener('submit', e => {
+  e.preventDefault();
+  const title = cap($('#wpName').value.trim()), n = wrapAmount(), y = wrapYear(), old = wraps.find(x => x.id === wrapId);
+  if (!title) { $('#wpName').focus(); return; }
+  if (!n) { $('#wpMsg').textContent = 'Falta poner cuánto.'; $('#wpMsg').hidden = false; return; }
+  const same = old && old.kind === wrapKind, base = wrapMode === 'suma' && same ? old.y[y] || 0 : 0;
+  // Si cambia de veces a tiempo (o al revés), lo de otros años ya no vale
+  saveRow('wraps', { ...(old || { id: 'w' + uid(), order: Date.now() }), title, kind: wrapKind, unit: $('#wpUnit').value.trim(), y: { ...(same ? old.y : {}), [y]: base + n } });
+  closeSheets(); render(); showToast(`${title}: ${yearBig(wrapKind, base + n)} en ${y}`, old ? () => saveRow('wraps', old) : null);
+});
+$('#wpDel').addEventListener('click', () => {
+  if (!wrapDel) { wrapDel = true; $('#wpDel').textContent = 'Toca otra vez para borrarlo'; return; }
+  const w = wraps.find(x => x.id === wrapId); closeSheets(); if (w) { dropRow('wraps', w.id); showToast(`Borrado: ${w.title}`, () => { saveRow('wraps', w); render(); }); } render();
+});
+// Las pantallas: una por cosa, con un número enorme y un cuadradito por cada tanto
+const WCOLS = [['#2747c9', '#ffffff'], ['#ffd23f', '#1b1e1c'], ['#b3261e', '#ffffff'], ['#bfe8c9', '#12351d'], ['#46377d', '#ffffff'], ['#ff9f6b', '#2b1206'], ['#14532d', '#ffffff'], ['#f5b8cf', '#3d0f22']];
+let wrapS = [], wrapI = 0, wrapBack = null;
+function wrapSlides(y) {
+  const mine = wrapRows(y).map(w => ({ id: w.id, title: w.title, big: yearBig(w.kind, w.y[y]), unit: wrapUnit1(w, w.y[y]), fact: yearFact(w.kind, w.y[y], w.unit, wrapDays(y)), sq: yearSquares(w.kind, w.y[y]), tu: wrapUnit(w) })), auto = wrapAuto(y);
+  return [{ id: 'ini' }, ...auto.slice(0, 1), ...mine, ...auto.slice(1), { id: 'fin', list: [...mine, ...auto] }];
+}
+function openWrap() {
+  wrapS = wrapSlides(wrapYear()); wrapI = 0; wrapBack = document.activeElement; $('#wrapView').hidden = false; drawWrap(); $('#wrapView').focus();
+}
+function closeWrap() { $('#wrapView').hidden = true; wrapBack?.focus?.({ preventScroll: true }); }
+function wrapGo(d) { const n = wrapI + d; if (n < 0 || n >= wrapS.length) return; wrapI = n; drawWrap(); }
+function drawWrap() {
+  const y = wrapYear(), s = wrapS[wrapI], [bg, ink] = WCOLS[wrapI % WCOLS.length], v = $('#wrapView');
+  v.style.setProperty('--wb', bg); v.style.setProperty('--wi', ink);
+  const bars = `<div class="wbars" aria-hidden="true">${wrapS.map((_, i) => `<i class="${i <= wrapI ? 'on' : ''}"></i>`).join('')}</div>`;
+  let body;
+  if (s.id === 'ini') body = `<div class="wini"><span>Mi</span><b>${y}</b><span>en números</span></div>`;
+  else if (s.id === 'fin') body = `<h2>Mi ${y}</h2><ul class="wsum">${s.list.slice(0, 9).map(x => `<li><span>${esc(x.title.split(': ').pop())}</span><b>${esc(x.big)}${x.unit ? ` <small>${esc(x.unit)}</small>` : ''}</b></li>`).join('')}</ul><div class="wend"><button type="button" class="wbtn" data-w="image">Guardar como imagen</button><button type="button" class="wbtn line" data-w="again">Verlo otra vez</button></div>`;
+  else {
+    const L = s.big.length, size = L <= 2 ? 190 : L <= 3 ? 160 : L <= 5 ? 120 : L <= 7 ? 88 : 64;
+    const sq = s.days ? [...Array(daysOfYear(y))].map((_, i) => `<i class="${s.days.has(addDays(`${y}-01-01`, i)) ? '' : 'no'}"></i>`).join('') : [...Array(s.sq.n)].map((_, i) => `<i style="--i:${i}"></i>`).join('');
+    body = `<div class="wtop"><h2>${esc(s.title)}</h2><p class="wbig" style="--fs:min(${size}px, ${Math.round(165 / L)}vw)">${esc(s.big)}</p>${s.unit ? `<p class="wunit">${esc(s.unit)}</p>` : ''}${s.fact ? `<p class="wfact">${esc(s.fact)}</p>` : ''}</div>
+      <div class="wsq${s.days ? ' yr' : s.sq.n <= 30 ? ' lg' : ''}" aria-hidden="true">${sq}</div><p class="wcap">${s.days ? 'Cada cuadrado es un día del año' : s.sq.each === 1 ? '' : `Cada cuadrado: ${s.sq.label}${s.tu || s.unit ? ' ' + esc(s.tu || s.unit) : ''}`}</p>`;
+  }
+  v.innerHTML = `${bars}<button type="button" class="wx" data-w="close" aria-label="Cerrar">${icon('x')}</button><div class="wslide ${s.id === 'fin' ? 'fin' : ''}" aria-live="polite">${body}</div>${wrapI === 0 ? '<p class="whint">Toca para seguir</p>' : ''}<button type="button" class="wprev" data-w="prev" aria-label="Anterior"${wrapI ? '' : ' disabled'}></button><button type="button" class="wnext" data-w="next" aria-label="Siguiente"${wrapI < wrapS.length - 1 ? '' : ' disabled'}></button>`;
+}
+$('#wrapView').addEventListener('click', e => {
+  const a = e.target.closest('[data-w]')?.dataset.w;
+  if (a === 'close') closeWrap(); else if (a === 'prev') wrapGo(-1); else if (a === 'next') wrapGo(1); else if (a === 'again') { wrapI = 0; drawWrap(); } else if (a === 'image') wrapImage();
+});
+// La imagen (del tamaño de una historia) con todo el año
+async function wrapImage() {
+  const y = wrapYear(), list = wrapS[wrapS.length - 1].list, W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), F = s => `700 ${s}px "Bricolage Grotesque", system-ui, sans-serif`, B = s => `400 ${s}px "Atkinson Hyperlegible", system-ui, sans-serif`;
+  try { await Promise.all([document.fonts.load(F(40)), document.fonts.load(B(40))]); } catch {}
+  g.fillStyle = WCOLS[0][0]; g.fillRect(0, 0, W, H); g.fillStyle = '#fff';
+  g.font = F(64); g.fillText('Mi', 90, 210); g.font = F(300); g.fillText(String(y), 74, 460); g.font = F(64); g.fillText('en números', 90, 560);
+  const rows = list.slice(0, 8), h = Math.min(150, 1120 / Math.max(1, rows.length)); let yy = 660;
+  const fit = (t, f, s, w) => { do g.font = f(s); while (g.measureText(t).width > w && (s -= 2) > 22); let x = t; while (g.measureText(x).width > w && x.length > 3) x = x.slice(0, -2).trimEnd() + '…'; return x; };
+  rows.forEach((x, i) => {
+    const [bg, ink] = WCOLS[i % (WCOLS.length - 1) + 1]; g.fillStyle = bg; roundRect(g, 70, yy, W - 140, h - 14, 34); g.fill(); g.fillStyle = ink; g.textBaseline = 'middle'; const my = yy + (h - 14) / 2 + 3;
+    g.textAlign = 'right'; const v = fit(noEmoji(`${x.big}${x.unit ? ' ' + x.unit : ''}`), F, 54, 440); g.fillText(v, W - 110, my); const vw = g.measureText(v).width;
+    g.textAlign = 'left'; g.fillText(fit(noEmoji(x.title.split(': ').pop()), B, 40, W - 140 - 110 - vw), 110, my); g.textBaseline = 'alphabetic'; yy += h;
+  });
+  g.fillStyle = '#fff'; g.font = B(32); g.fillText('Mis Tareas', 90, H - 70);
+  saveFile(`mi-${y}.png`, await new Promise(r => c.toBlob(r, 'image/png')));
+}
+
 // ---------- Tiempo por categoría y por proyecto ----------
 let timeRange = 'semana';
 function timeHTML() {
@@ -5207,7 +5351,7 @@ function renderMain() {
     const list = tasks.filter(x => byCat(x) && inView(x, v) && v !== 'hechas').sort(sortTasks);
     const done = tasks.filter(x => byCat(x) && doneInView(x, v)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
     count = list.length; doneCount = v === 'proximas' ? 0 : done.length;
-    if (v === 'hechas' && !hasProgress()) html += `<div class="empty"><strong>Aquí verás tu progreso</strong><span>Cuando completes tareas y hábitos aparecerán tus semanas, tus meses y tus rachas. Mientras, puedes ponerte metas para el año.</span></div><div class="pcard">${goalsHTML()}</div>`;
+    if (v === 'hechas' && !hasProgress()) html += `<div class="empty"><strong>Aquí verás tu progreso</strong><span>Cuando completes tareas y hábitos aparecerán tus semanas, tus meses y tus rachas. Mientras, puedes ponerte metas para el año.</span></div><div class="pcard">${wrapHTML()}</div><div class="pcard">${goalsHTML()}</div>`;
     else if (v === 'hechas') html += progresoHTML() + `<button class="hableft" data-act="monthsum"><span>📅</span><span><b>Resumen del mes</b><small>Tareas, tiempo, hábitos, libros… y como imagen</small></span><span class="go">›</span></button>`;
     if (v !== 'hechas') {
       if (!list.length) { const [h, p] = EMPTY[v]; html += `<div class="empty"><strong>${h}</strong><span>${p}</span></div>`; }
@@ -5317,6 +5461,11 @@ $('#list').addEventListener('click', e => {
   else if (act === 'organize') openOrg();
   else if (act === 'monthsum') openMonthSum();
   else if (act === 'closeday') openCloseDay();
+  else if (act === 'wrapnew') openWrapSheet(null);
+  else if (act === 'wrapedit') openWrapSheet(id);
+  else if (act === 'wrapadd') openWrapSheet(id, 'suma');
+  else if (act === 'wrapyear') { wrapY = wrapYear() + Number(el.dataset.d); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
+  else if (act === 'wrapplay') openWrap();
   else if (act === 'goalnew') openGoalSheet(null);
   else if (act === 'goaledit') openGoalSheet(id);
   else if (act === 'goalstep') { const g = goals.find(x => x.id === id); if (g) { saveRow('goals', { ...g, cur: Math.max(0, (g.cur || 0) + Number(el.dataset.d)) }); render(); } }

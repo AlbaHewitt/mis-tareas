@@ -173,3 +173,38 @@ export function shopSection(name, learned = {}) {
   const hit = SHOP_RX.find(([, rx]) => rx.test(k));
   return hit ? hit[0] : 'otros';
 }
+
+// ---------- Tu año en números ----------
+export const miles = n => String(Math.round(n * 10) / 10).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, (m, _g, i, t) => t.includes(',') && i > t.indexOf(',') ? '' : '.');
+// "20 cada vez, 3 veces por semana, durante 12 meses" → el total aproximado
+export function yearTotal(amount, times, per, months) {
+  const k = { dia: months * 365 / 12, semana: months * 365 / 84, mes: months, total: 1 }[per] || 1;
+  return Math.round(Math.max(0, amount) * Math.max(0, times) * k);
+}
+export const daysOfYear = y => Math.round((Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 864e5);
+// El número en grande: las horas sin minutos cuando ya son muchas
+export const yearBig = (kind, n) => kind !== 'tiempo' ? miles(n) : n < 60 ? `${Math.round(n)} min` : n >= 6000 ? `${miles(Math.round(n / 60))} h` : fmtDur(Math.round(n));
+// Una frase que pone el número en su sitio (days = días del año que cuentan)
+export function yearFact(kind, n, unit, days) {
+  if (!n) return '';
+  const r = x => miles(x < 10 ? Math.round(x * 10) / 10 : Math.round(x));
+  if (kind === 'tiempo') {
+    if (n >= 2880) return `Son ${r(n / 1440)} días enteros, con sus noches.`;
+    if (n >= 1440) return n < 1500 ? 'Es un día entero, con su noche.' : 'Es más de un día entero, con su noche.';
+    if (n >= 240) return `Como ver ${Math.floor(n / 120)} películas seguidas.`;
+    return n >= 120 ? 'Lo que dura una película.' : 'Poco rato, pero ahí está.';
+  }
+  const d = n / days;
+  if (d >= 1.5) return `Más o menos ${r(d)} al día, todos los días.`;
+  if (d >= .85) return 'Más o menos 1 al día.';
+  if (d * 7 >= 1.5) return `Más o menos ${r(d * 7)} a la semana.`;
+  if (d * 7 >= .85) return 'Más o menos 1 a la semana.';
+  if (d * 30.4 >= 1.5) return `Más o menos ${r(d * 30.4)} al mes.`;
+  return n === 1 ? 'Solo 1, pero cuenta.' : `1 cada ${Math.round(days / n)} días.`;
+}
+// Cuadraditos: cuánto vale cada uno para que se vean bien en la pantalla (como mucho 120)
+export function yearSquares(kind, n) {
+  const opts = kind === 'tiempo' ? [[5, '5 minutos'], [10, '10 minutos'], [30, 'media hora'], [60, '1 hora'], [300, '5 horas'], [1440, '1 día entero'], [14400, '10 días enteros']] : [1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 1e4, 1e5, 1e6].map(v => [v, miles(v)]);
+  const o = opts.find(([v]) => n / v <= 120) || opts[opts.length - 1];
+  return { each: o[0], label: o[1], n: Math.min(120, Math.max(1, Math.round(n / o[0]))) };
+}
