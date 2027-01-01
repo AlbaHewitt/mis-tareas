@@ -69,7 +69,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '64';
+document.documentElement.dataset.v = '65';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -168,7 +168,7 @@ function clean(t) {
     every: Math.max(1, Math.min(365, Math.round(Number(t.every)) || 1)), nth: [1, 2, 3, 4, -1].includes(Number(t.nth)) ? Number(t.nth) : null,
     nthDay: t.nthDay === null || t.nthDay === undefined || t.nthDay === '' ? null : Math.max(0, Math.min(6, Number(t.nthDay))), anchor: /^\d{4}-\d{2}-\d{2}$/.test(t.anchor || '') ? t.anchor : '',
     notes: String(t.notes || ''), done: !!t.done, doneAt: t.doneAt || null, created: t.created || Date.now(), spawned: !!t.spawned,
-    remind: num(t.remind), minutes: Number(t.minutes) > 0 ? Math.min(480, Math.round(Number(t.minutes))) : null,
+    remind: num(t.remind), minutes: Number(t.minutes) > 0 ? Math.min(480, Math.round(Number(t.minutes))) : null, amt: Number(t.amt) > 0 ? Number(t.amt) : null,
     parentId: t.parentId || '', order: Number(t.order) || 0, loc: String(t.loc || '').slice(0, 200), inbox: !!t.inbox && !t.date,
     someday: !!t.someday && !t.date, tonight: !!t.tonight && !!t.date,
     tags: Array.isArray(t.tags) ? [...new Set(t.tags.map(normTag).filter(Boolean))].slice(0, 10) : [],
@@ -217,8 +217,9 @@ function cleanHabit(h) {
     const steps = (Array.isArray(h.steps) ? h.steps : []).filter(s => s && s.text)
       .map(s => ({ id: String(s.id || Math.random().toString(36).slice(2, 9)), time: /^\d{2}:\d{2}$/.test(s.time || '') ? s.time : '', text: String(s.text).slice(0, 120) })).sort(byStep).slice(0, 30);
     const ids = new Set(steps.map(s => s.id)), stepsDone = {};
-    Object.entries(h.stepsDone || {}).sort().slice(-120).forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(v)) stepsDone[k] = v.filter(x => ids.has(x)); });
-    Object.assign(out, { steps, stepsDone, days: Array.isArray(h.days) ? h.days.filter(d => d >= 0 && d <= 6) : [] });
+    Object.entries(h.stepsDone || {}).sort().slice(-400).forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(v)) stepsDone[k] = v.filter(x => ids.has(x)); });
+    const amts = {}; Object.entries(h.amts || {}).sort().slice(-400).forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v) amts[k] = Object.fromEntries(Object.entries(v).filter(([i, n]) => ids.has(i) && Number(n) > 0)); });
+    Object.assign(out, { steps, stepsDone, ...(Object.keys(amts).length ? { amts } : {}), days: Array.isArray(h.days) ? h.days.filter(d => d >= 0 && d <= 6) : [] });
   }
   return out;
 }
@@ -267,8 +268,7 @@ const cleanGoal = g => ({ title: String(g.title || '').slice(0, 120), kind: ['ma
   year: Number(g.year) || new Date().getFullYear(), order: Number(g.order) || Date.now() });
 // Tu año en números: cada cosa guarda su total de cada año (veces, o minutos si es tiempo)
 function byStep(a, b) { return (a.time || '99').localeCompare(b.time || '99'); }
-const cleanWrap = w => ({ title: String(w.title || '').slice(0, 60), kind: w.kind === 'tiempo' ? 'tiempo' : 'veces', unit: String(w.unit || '').slice(0, 20), order: Number(w.order) || Date.now(), src: String(w.src || '').slice(0, 80), off: !!w.off,
-  log: Object.fromEntries(Object.entries(w.log && typeof w.log === 'object' ? w.log : {}).filter(([k, v]) => /^\d{4}-\d\d-\d\d$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Number(v)])),
+const cleanWrap = w => ({ title: String(w.title || '').slice(0, 60), kind: w.kind === 'tiempo' ? 'tiempo' : 'veces', unit: String(w.unit || '').slice(0, 20), words: String(w.words || '').slice(0, 120), order: Number(w.order) || Date.now(), src: String(w.src || '').slice(0, 80), off: !!w.off,
   y: Object.fromEntries(Object.entries(w.y && typeof w.y === 'object' ? w.y : {}).filter(([k, v]) => /^\d{4}$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Math.min(1e8, Number(v))])) });
 const ROWS = { projects: [() => projects, v => { projects = v; }, cleanProject], shop: [() => shop, v => { shop = v; }, cleanShop], notes: [() => notes, v => { notes = v; }, cleanNote], trash: [() => trash, v => { trash = v; }, cleanTrash], goals: [() => goals, v => { goals = v; }, cleanGoal], wraps: [() => wraps, v => { wraps = v; }, cleanWrap] };
 // La compra, si está compartida, vive en shared/<código>/shop en vez de en tu cuenta
@@ -1230,7 +1230,7 @@ $('#taskSheet').addEventListener('submit', e => {
   if (editingId) { t = tasks.find(x => x.id === editingId); if (!t) return closeSheets(); Object.assign(t, data); }
   else { t = { id: uid(), done: false, created: Date.now(), ...data }; tasks.push(t); }
   if (t.done && !formDone) setDone(t, false);
-  else if (t.done && (t.ptsDay !== doneDayOf(t) || t.doneAt !== doneAtOf(t))) { setDone(t, false); setDone(t, true); }
+  else if (t.done && (t.ptsDay !== doneDayOf(t) || t.doneAt !== doneAtOf(t))) { const n = t.amt; setDone(t, false); t.amt = n; setDone(t, true); }
   else if (!t.done && formDone && !formParts.length) setDone(t, true);
   const isNew = !editingId, back = t.done && isLoop(t) ? loopBack(t) : null;
   store.put(t).catch(writeFailed);
@@ -1378,7 +1378,9 @@ function setDone(t, done) {
   if (done) tickedToday.add(todayISO() + '|' + t.id); else tickedToday.delete(todayISO() + '|' + t.id);
   const day = doneDayOf(t);
   t.done = done; t.doneAt = done ? doneAtOf(t) : null;
+  if (!done) t.amt = null;
   t.ptsDay = done ? day : ''; // el día en que cuenta como hecha
+  if (done && !t.amt && !children(t.id).length) askAmt({ task: t.id, text: fullT(t) });
 }
 let undoAction = null, toastTimer = null;
 function showToast(text, action) {
@@ -1723,6 +1725,7 @@ function toggleStep(hid, sid) {
     showToast(all && !prevAll ? `¡${h.name} completa! · ${ids.length}/${h.steps.length}${s >= 2 ? ` · 🔥 ${s} días` : ''}` : `${h.steps[i].text} · ${ids.length}/${h.steps.length}`, () => toggleStep(hid, sid));
   }
   render();
+  if (done.has(sid)) askAmt({ habit: h.id, step: sid, day: d, text: h.steps[i].text });
 }
 // Los pasos de una rutina, cada uno con sus botones (en Hoy, en Hábitos y en la ficha)
 function stepRows(h, a = 'act') {
@@ -2152,7 +2155,7 @@ function progOrder() {
 const cardOn = c => !progPrefs().off.includes(c[0]) && (!c[2] || on(c[2]));
 function saveProg(p) { extra.prefs = { ...extra.prefs, prog: p }; store.saveExtra('prefs').catch(writeFailed); render(); if (!$('#progSheet').hidden) renderProgSheet(); }
 // ¿Hay algo que contar? (si no, Progreso no enseña paneles llenos de ceros)
-const hasProgress = () => Object.keys(salud).length > 0 || tasks.some(t => t.done) || !!extra.prefs?.diasEstudio?.length || habits.some(h => Object.keys(h.log || {}).length) || goals.length > 0 || wraps.length > 0;
+const hasProgress = () => Object.keys(salud).length > 0 || tasks.some(t => t.done) || !!extra.prefs?.diasEstudio?.length || habits.some(h => Object.keys(h.log || {}).length) || goals.length > 0;
 function progresoHTML() {
   const P = progPrefs(), p = buildProgress();
   const cards = progOrder().filter(cardOn).map(c => {
@@ -3271,7 +3274,7 @@ function hoyHTML() {
     return `<button type="button" class="hh1${ok ? ' on' : ''}" data-act="hok" data-id="${h.id}" aria-pressed="${ok}" aria-label="${ok ? 'Hecho' : 'Marcar'}: ${esc(h.name)}"><span class="ck${ok ? ' on' : ''}" style="--c:var(--k-verde)">${TICK('var(--surface)')}</span><span>${esc(h.name)}${!counted(h) ? '' : h.whole ? (countOf(h) ? ` · ${esc(amtTxt(h, countOf(h)))}` : '') : ` ${countOf(h)}/${h.qty}`}</span></button>`; }).join('')}</div>` : ''}` : '';
   const lo = tasks.filter(loopDue).sort(loopSort), toca = lo.length ? `<h2 class="group"><span>Ya toca</span><button class="btn small" data-act="lsel" data-k="vuelven">${lo.length > 3 ? `Ver las ${lo.length}` : 'Ver todo'} ›</button></h2><div class="vlist">${lo.slice(0, 3).map(loopRow).join('')}</div>` : '';
   const rts = free.length ? `<h2 class="group"><span>Rutinas</span></h2><div class="xlist">${free.sort((a, b) => a.done - b.done).map(i => { const op = openGroups.has(i.key); return `<div class="xrow rtrow${i.done ? ' done' : ''}">${ckBtn(i)}<span class="xb" data-act="gopen" data-key="${i.key}">${itemText(i)}</span><button class="chev${op ? ' open' : ''}" data-act="gopen" data-key="${i.key}" aria-label="Ver los pasos" aria-expanded="${op}">›</button></div>${op ? stepRows(habits.find(x => x.id === i.routine)) : ''}`; }).join('')}</div>` : '';
-  const side = rts + loose + toca + habs + yearBtnHTML(), foot = acts && !loose ? `<div class="hoymore end">${acts}</div>` : '';
+  const side = rts + loose + toca + habs, foot = acts && !loose ? `<div class="hoymore end">${acts}</div>` : '';
   if (wide && items.length) return html + `<div class="hoygrid"><div class="hoymain">${line}${foot}</div>${side ? `<div class="hoyside">${side}</div>` : ''}</div>`;
   return html + `<div class="hoygrid"><div class="hoymain">${line}${foot}${empty}${side}</div></div>`;
 }
@@ -3590,7 +3593,7 @@ function setStatus(t, st) {
 // ---------- Duplicar y copiar a otro día ----------
 function duplicateTask(id, date) {
   const t = tasks.find(x => x.id === id); if (!t) return;
-  const base = ({ id: _i, done, doneAt, spawned, pts, points, ptsDay, history, streak, best, gcal, focus, focusLog, siriKey, ...rest }) => structuredClone(rest);
+  const base = ({ id: _i, done, doneAt, spawned, pts, points, ptsDay, history, streak, best, gcal, focus, focusLog, siriKey, amt, ...rest }) => structuredClone(rest);
   const shift = date && t.date ? Math.round((parseISO(date) - parseISO(t.date)) / 864e5) : 0;
   const copy = { ...base(t), id: uid(), done: false, created: Date.now(), date: date || t.date, status: '', photos: [] };
   copy.loopLog = {}; copy.loopId = ''; copy.nextId = '';
@@ -4647,11 +4650,10 @@ $('#mgDel').addEventListener('click', () => {
 });
 
 // ---------- Tu año en números (al estilo del resumen del año de las apps de música) ----------
-let wrapY = null, wrapId = null, wrapSrc = '', wrapKind = 'veces', wrapMode = 'total', wrapPer = 'semana', wrapDel = false;
+let wrapY = null;
 const thisYear = () => Number(todayISO().slice(0, 4));
 // En enero se abre por el año que acaba de terminar
-let yearBack = false; // se abrió desde Hoy: siempre este año
-const wrapYear = () => yearBack ? thisYear() : wrapY || (todayISO().slice(5, 7) === '01' ? thisYear() - 1 : thisYear());
+const wrapYear = () => wrapY || thisYear();
 const wrapDays = y => y === thisYear() ? Math.max(1, Math.round((parseISO(todayISO()) - parseISO(`${y}-01-01`)) / 864e5) + 1) : daysOfYear(y);
 // Lo estudiado cada día (temporizador y tareas de Estudio)
 function studyDays(y) {
@@ -4674,65 +4676,146 @@ function habitYear(h, y) {
   if (isMin(h) && isStudyHab(h)) Object.entries(studyDays(y)).forEach(([d, v]) => { c[d] = Math.max(c[d] || 0, v); });
   return { kind: isMin(h) ? 'tiempo' : 'veces', unit: isMin(h) ? '' : h.unit, n: sumOf(c) };
 }
-// Todo lo de un año: lo que se suma solo (hábitos y estudio, más lo que añadas de antes) y lo apuntado a mano
-function wrapRows(year, all) {
-  const y = String(year), out = [], used = new Set();
-  const auto = (src, title, a, order) => { const w = wraps.find(x => x.src === src), extra = w && w.kind === a.kind ? w.y[y] || 0 : 0; if (w) used.add(w.id); if ((a.n + extra > 0 && !w?.off) || all) out.push({ id: src, src, w, title, kind: a.kind, unit: a.unit, auto: a.n, n: a.n + extra, order }); };
-  const hs = habits.filter(h => h.kind === 'build').sort((a, b) => a.order - b.order);
-  hs.forEach((h, i) => auto('h:' + h.id, h.name, habitYear(h, y), i));
-  tasks.filter(t => isLoop(t) && !t.done && !t.parentId && !hs.some(h => loopOf(h) === t)).forEach((t, i) => {
-    const v = Object.entries(t.loopLog || {}).filter(([d]) => d.startsWith(y)).map(e => e[1]), m = v.reduce((a, b) => a + b, 0);
-    auto('l:' + (t.loopId || t.id), t.title, m ? { kind: 'tiempo', unit: '', n: m } : { kind: t.minutes ? 'tiempo' : 'veces', unit: '', n: t.minutes ? 0 : v.length }, 500 + i);
-  });
-  if (studyCat() && !hs.some(h => isStudyHab(h) && counted(h) && isMin(h))) auto('c:estudio', 'Estudiar', { kind: 'tiempo', unit: '', n: sumOf(studyDays(y)) }, 900);
-  wraps.forEach(w => { if (!used.has(w.id) && (w.y[y] || all)) out.push({ id: w.id, w, title: w.title, kind: w.kind, unit: w.unit, auto: 0, n: w.y[y] || 0, order: 1000 + w.order }); });
-  return out.sort((a, b) => a.order - b.order);
+// Las palabras de un nombre que sirven para reconocerlo en tareas, hábitos y rutinas ("Pasar la aspiradora" → aspiradora)
+const wStems = s => { const all = fold(s).split(/[^a-z0-9ñ]+/).filter(w => w.length > 2), ws = all.filter(w => !/^(para|pasar|hacer|limpiar|poner|este|esta|todo|toda|veces|tiempo|horas|las|los|una|uno|con|del|por)$/.test(w)); return (ws.length ? ws : all).map(w => w.length > 4 ? w.replace(/(es|s)$/, '') : w); };
+const sameW = (x, w) => x === w || (w.length > 3 && x.startsWith(w)) || (x.length > 3 && w.startsWith(x) && w.length - x.length < 4);
+const wHits = w => { const alts = String(w.words || w.title).split(',').map(wStems).filter(a => a.length); return s => { const l = wStems(s || '').concat(fold(s || '').split(/[^a-z0-9ñ]+/)); return alts.some(a => a.every(x => l.some(y => sameW(y, x)))); }; };
+// El número que va en el propio texto: "15 dominadas", "flexiones 3x12", "3 series de 10 flexiones"
+function numIn(text, w) {
+  const f = fold(text || ''), m = f.match(/(\d+)\s*(?:x|×|series de|series)\s*(\d+)/); if (m) return m[1] * m[2];
+  const keys = [...wStems(w.unit), ...String(w.words || w.title).split(',').flatMap(wStems)], tk = f.match(/\d+(?:[.,]\d+)?|[a-zñ]+/g) || [], is = x => x && keys.some(k => sameW(x, k));
+  const i = tk.findIndex((x, j) => /^\d/.test(x) && (is(tk[j + 1]) || (is(tk[j - 1]) && !/^(min|h$|hora)/.test(tk[j + 1] || '')))); return i < 0 ? 0 : Number(tk[i].replace(',', '.'));
 }
+// Cuánto sale de lo que vas completando: tareas, tareas que vuelven, hábitos y pasos de rutinas
+function wrapCalc(w, year) {
+  const y = String(year), inY = d => d.startsWith(y), hit = wHits(w), from = new Map(), how = w.kind === 'tiempo' ? 't' : w.unit ? 'c' : 'v'; let miss = 0;
+  const add = (name, n) => { if (n) from.set(name, (from.get(name) || 0) + n); };
+  if (w.src === 'c:estudio') { const s = studyDays(y); add('Estudio', how === 't' ? sumOf(s) : Object.keys(s).length); return { n: sumOf(Object.fromEntries(from)), from, miss }; }
+  const hs = habits.filter(h => h.kind === 'build' && (w.src === 'h:' + h.id || hit(h.name))), sc = studyCat(), study = hs.some(h => isStudyHab(h) && counted(h) && isMin(h));
+  hs.forEach(h => { const c = counted(h), a = habitYear(h, y);
+    if (how === 't') add(h.name, c && isMin(h) ? a.n : 0); else if (how === 'c') add(h.name, c && !isMin(h) ? a.n : 0);
+    else add(h.name, c ? new Set([...Object.keys(h.counts || {}), ...Object.keys(h.log || {}).filter(d => h.log[d] === 1)].filter(inY)).size : a.n); });
+  habits.filter(h => h.kind === 'routine').forEach(h => {
+    if (hit(h.name)) { if (how === 'v') add(h.name, Object.entries(h.log || {}).filter(([d, v]) => v === 1 && inY(d)).length); }
+    h.steps.filter(s => hit(s.text)).forEach(s => { const ds = Object.entries(h.stepsDone || {}).filter(([d, l]) => inY(d) && l.includes(s.id)).map(e => e[0]), k = numIn(s.text, w);
+      add(s.text, how === 'v' ? ds.length : how === 't' ? ds.length * (Number(fold(s.text).match(/(\d+)\s*min/)?.[1]) || 0) : ds.reduce((a, d) => { const n = k || h.amts?.[d]?.[s.id] || 0; if (!n) miss++; return a + n; }, 0)); });
+  });
+  const loops = tasks.filter(t => isLoop(t) && !t.done && !t.parentId && (w.src === 'l:' + (t.loopId || t.id) || hit(t.title))), seen = new Set(loops.map(t => t.loopId || t.id)), own = how !== 'c' && new Set(hs.map(loopOf));
+  loops.forEach(t => { if (own && own.has(t)) return; const e = Object.entries(t.loopLog || {}).filter(([d]) => inY(d)), k = numIn(t.title, w); add(t.title, how === 'v' ? e.length : how === 't' ? e.reduce((a, [, v]) => a + v, 0) : e.length * k); });
+  tasks.forEach(t => {
+    if (children(t.id).length) return; const p = t.parentId ? tasks.find(x => x.id === t.parentId) : null; if (!hit(t.title) && !(p && hit(p.title))) return;
+    if (study && sc && (p || t).cat === sc.id) return;
+    const k = numIn(fullT(t), w); if (t.loopId && seen.has(t.loopId) && (how !== 'c' || k)) return;
+    if (how === 't') { if (!isLoop(t) || t.done) add(t.title, spentOn(t, y)); return; }
+    if (!t.done || !inY(doneDay(t))) return;
+    if (how === 'c') { const n = k || t.amt || 0; if (!n) miss++; add(t.title, n); } else add(t.title, 1);
+  });
+  return { n: [...from.values()].reduce((a, b) => a + b, 0), from, miss };
+}
+// Lo que has elegido ver, con lo que sale solo más lo que hayas puesto a mano
+const wrapRows = year => wraps.filter(w => !w.off).sort((a, b) => a.order - b.order).map(w => { const c = wrapCalc(w, year); return { ...c, id: w.id, w, title: w.title, kind: w.kind, unit: w.unit, n: c.n + (w.y[year] || 0) }; });
 const wrapUnit = (w, n) => w.kind === 'tiempo' ? '' : w.unit || (n === 1 ? 'vez' : 'veces');
 // "Flexiones: 3.650 flexiones" sobra: si se llama igual, solo el número
 const wrapUnit1 = (w, n) => w.unit && fold(w.unit) === fold(w.title) ? '' : wrapUnit(w, n);
-// La hoja que se abre desde Hoy: todo lo que cuentas, con un botón para sumar. No hace falta que sea un hábito
-let yearAsk = null; // la fila que tiene abierto el hueco para escribir cuánto
-function yearList() { const rows = wrapRows(thisYear(), true).filter(r => !r.w?.off && !(r.src === 'c:estudio' && !r.n && !r.w)); return [...rows.filter(r => !r.src), ...rows.filter(r => r.src)]; }
-const yearBtnHTML = () => { const n = wraps.filter(w => w.log?.[todayISO()]).length, ls = yearList().slice(0, 3).map(r => r.title); return `<button class="wstart" data-act="yearopen"><span><b>Tu año en números</b><small>${n ? `Hoy has sumado en ${n === 1 ? '1 cosa' : `${n} cosas`}` : ls.length ? esc(ls.join(', ')) : 'Flexiones, duchas, aspiradora…'}</small></span>${icon('plus')}</button>`; };
+const wrapAmt = (w, n) => `${yearBig(w.kind, n)}${wrapUnit(w, n) ? ' ' + wrapUnit(w, n) : ''}`;
+// ---- Ajustes → Tu año en números: elegir qué quieres ver
+const APP_ROWS = [['dias', 'Días con algo hecho'], ['tareas', 'Tareas hechas'], ['tiempo', 'Lo que más tiempo me ha llevado'], ['habito', 'Días sin caer'], ['books', 'Libros leídos'], ['movies', 'Películas vistas']];
+const IDEAS = [['Ducha', ''], ['Pasar la aspiradora', 'min'], ['Flexiones', 'flexiones'], ['Sentadillas', 'sentadillas'], ['Dominadas', 'dominadas'], ['Leer', 'páginas'], ['Correr', 'km']];
+function yearIdeas() {
+  const have = wraps.filter(w => !w.off), taken = n => have.some(w => wHits(w)(n)), out = [], put = o => { if (!taken(o.title) && !out.some(x => fold(x.title) === fold(o.title))) out.push(o); };
+  habits.filter(h => h.kind === 'build').sort((a, b) => a.order - b.order).forEach(h => put({ title: h.name, kind: counted(h) && isMin(h) ? 'tiempo' : 'veces', unit: counted(h) && !isMin(h) ? h.unit : '', src: 'h:' + h.id }));
+  tasks.filter(t => isLoop(t) && !t.done && !t.parentId).forEach(t => put({ title: t.title, kind: t.minutes ? 'tiempo' : 'veces', unit: '', src: 'l:' + (t.loopId || t.id) }));
+  if (studyCat() && !have.some(w => w.src === 'c:estudio')) put({ title: 'Estudiar', kind: 'tiempo', unit: '', src: 'c:estudio' });
+  IDEAS.forEach(([title, u]) => put({ title, kind: u === 'min' ? 'tiempo' : 'veces', unit: u === 'min' ? '' : u, src: '' }));
+  return out.slice(0, 14);
+}
 function renderYear() {
-  const d = todayISO(), y = thisYear(), rows = yearList(); $('#yearTitle').textContent = `Tu ${y} en números`;
-  $('#yearBody').innerHTML = (rows.map(r => {
-    const h = r.src?.startsWith('h:') ? habits.find(x => 'h:' + x.id === r.src) : null, lp = r.src?.startsWith('l:'), ask = yearAsk === r.id, ok = !!h && habitDoneToday(h), one = h && !counted(h), hoy = h ? (counted(h) ? countOf(h) : 0) : r.w?.log?.[d] || 0, amt = n => `${yearBig(r.kind, n)}${r.kind === 'tiempo' ? '' : ' ' + wrapUnit(r, n)}`;
-    return `<div class="yitem"><div class="yrow"><button type="button" class="yn" data-y="edit" data-id="${r.id}" aria-label="Editar ${esc(r.title)}">${esc(r.title)}<small><b>${esc(amt(r.n))}</b>${hoy ? ` · hoy ${esc(amt(hoy))}` : h && habitDoneToday(h) ? ' · hoy, hecho' : lp ? ' · se suma al hacer la tarea' : ''}</small></button>${lp ? '' : one ? `<span class="yck"><button type="button" class="ck${ok ? ' on' : ''}" style="--c:var(--k-verde)" data-y="one" data-id="${r.id}" aria-pressed="${ok}" aria-label="${ok ? 'Quitar lo de hoy' : 'Hecho hoy'}: ${esc(r.title)}">${TICK('var(--surface)')}</button></span>` : `<button type="button" class="yadd${ask ? ' open' : ''}" data-y="add" data-id="${r.id}" aria-expanded="${ask}" aria-label="${ask ? 'Cerrar' : 'Apuntar'}: ${esc(r.title)}">${icon(ask ? 'x' : 'plus')}</button>`}</div>${ask ? `<form class="yform" data-id="${r.id}" novalidate><input class="inp" type="number" inputmode="decimal" min="0" step="any" aria-label="${r.kind === 'tiempo' ? 'Minutos' : 'Cuántas'}" placeholder="${r.kind === 'tiempo' ? 'Minutos' : 'Cuántas'}">${hoy ? '<button type="submit" class="btn" value="-1">Restar</button>' : ''}<button type="submit" class="btn primary" value="1">Sumar</button></form>` : ''}</div>`;
-  }).join('') || '<p class="hint">Añade lo que quieras contar este año. Lo sumas aquí el día que lo hagas, sin que sea un hábito.</p>')
-    + `<button type="button" class="hnew" data-y="new">${icon('plus')} Añadir algo que contar</button>${starterList().length ? '<button type="button" class="hnew" data-y="start">Elegir de una lista: ducha, aspiradora, flexiones…</button>' : ''}${rows.some(r => r.n) ? '<button type="button" class="hnew" data-y="play">Ver mi año a pantalla completa ›</button>' : ''}`;
+  const y = thisYear(), no = new Set(extra.prefs?.wrapNo || []), rows = wrapRows(y), ideas = yearIdeas(), ys = [y, y - 1].filter(k => wrapSlides(k).length > 2);
+  $('#yearBody').innerHTML = `<p class="hint">Elige qué quieres ver a final de año. Se calcula solo con las tareas, los hábitos y las rutinas que vas completando.</p>
+    <h4 class="yh">Lo que quiero ver</h4>${rows.map(r => `<button type="button" class="yrow" data-y="edit" data-id="${r.id}"><span>${esc(r.title)}<small>${r.n ? `${y}: ${esc(wrapAmt(r, r.n))}` : `Nada todavía en ${y}`}</small></span><i class="go" aria-hidden="true">›</i></button>`).join('')}
+    <button type="button" class="hnew" data-y="new">${icon('plus')} Añadir otra cosa</button>
+    ${ideas.length ? `<h4 class="yh">Añadir con un toque</h4><div class="chips wrap">${ideas.map((o, i) => `<button type="button" class="chip" data-y="idea" data-i="${i}">+ ${esc(o.title)}</button>`).join('')}</div>` : ''}
+    <h4 class="yh">Y lo que la app ya sabe</h4>${APP_ROWS.map(([k, l]) => `<div class="secrow"><span>${l}</span><button type="button" class="switch" role="switch" aria-checked="${!no.has(k)}" data-y="app" data-id="${k}" aria-label="${l}"></button></div>`).join('')}
+    ${ys.map(k => `<button type="button" class="wplay" data-y="play" data-id="${k}"><span><b>Mi ${k}</b><small>${k === y ? 'Ver cómo va' : 'Verlo a pantalla completa'}</small></span><span class="wgo" aria-hidden="true">›</span></button>`).join('')}`;
 }
-function openYear() { yearBack = true; yearAsk = null; renderYear(); openSheet('#yearSheet'); }
-function yearAdd(id, n) {
-  const r = wrapRows(thisYear(), true).find(x => x.id === id), d = todayISO(), y = String(thisYear()); if (!r || !n) return;
-  if (r.src?.startsWith('h:')) { const hid = r.src.slice(2), h = habits.find(x => x.id === hid); if (counted(h)) setCount(hid, countOf(h) + n); else setHabit(hid, 1); return; }
-  const w = r.w || { id: 'w' + uid(), order: Date.now(), title: r.title, kind: r.kind, unit: r.unit, src: r.src, y: {} }, was = w.log?.[d] || 0; n = Math.max(n, -was); // solo se quita de lo de hoy
-  saveRow('wraps', { ...w, kind: r.kind, y: { ...w.y, [y]: Math.max(0, (w.y?.[y] || 0) + n) }, log: { ...w.log, [d]: was + n } });
-}
-$('#yearBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.yform input')) { e.preventDefault(); const f = e.target.form; f.requestSubmit(f.querySelector('[value="1"]')); } });
-$('#yearBody').addEventListener('submit', e => {
-  e.preventDefault(); const f = e.target, i = f.querySelector('input'), v = Math.max(0, Number(String(i.value).replace(',', '.')) || 0); if (!v) { i.focus(); return; }
-  const n = v * (e.submitter?.value === '-1' ? -1 : 1); yearAsk = null; yearAdd(f.dataset.id, n); render(); renderYear();
-});
+function openYear() { renderYear(); openSheet('#yearSheet'); }
+$('#openYear').addEventListener('click', openYear);
 $('#yearBody').addEventListener('click', e => {
   const b = e.target.closest('[data-y]'); if (!b) return; const k = b.dataset.y, id = b.dataset.id;
-  if (k === 'add') { yearAsk = yearAsk === id ? null : id; renderYear(); $('#yearBody .yform input')?.focus(); }
-  else if (k === 'one') { yearAdd(id, 1); render(); renderYear(); }
-  else if (k === 'edit') openWrapSheet(id); else if (k === 'new') openWrapSheet(null); else if (k === 'start') openStarter();
-  else if (k === 'play') { closeSheets(); openWrap(); }
+  if (k === 'edit') openWrapSheet(id); else if (k === 'new') openWrapSheet(null);
+  else if (k === 'play') { closeSheets(); openWrap(Number(id)); }
+  else {
+    if (k === 'idea') { const o = yearIdeas()[Number(b.dataset.i)], old = o.src && wraps.find(w => w.src === o.src); if (old) saveRow('wraps', { ...old, off: false }); else saveRow('wraps', { id: 'w' + uid(), order: Date.now(), y: {}, ...o }); }
+    if (k === 'app') { const no = new Set(extra.prefs?.wrapNo || []); no.has(id) ? no.delete(id) : no.add(id); extra.prefs = { ...extra.prefs, wrapNo: [...no] }; store.saveExtra('prefs').catch(writeFailed); }
+    const s = $('#yearSheet'), top = s.scrollTop; renderYear(); s.scrollTop = top;
+  }
 });
+// A final de año (y en enero) el resumen asoma en Progreso; el resto del año vive en Ajustes
 function wrapHTML() {
-  yearBack = false;
-  const y = wrapYear(), rows = wrapRows(y), other = wraps.filter(w => w.off || (!w.y[y] && !rows.some(r => r.w === w) && !w.src)).sort((a, b) => a.order - b.order), miss = starterList().length, show = rows.length || wrapAuto(y).length;
-  return `<section class="summary"><div class="rato-head"><h2>Tu año en números</h2><span class="wyear"><button type="button" class="pyear" data-act="wrapyear" data-d="-1" aria-label="Año anterior">‹</button>${y}<button type="button" class="pyear" data-act="wrapyear" data-d="1" aria-label="Año siguiente"${y >= thisYear() ? ' disabled' : ''}>›</button></span></div>
-    ${show ? `<button class="wplay" data-act="wrapplay"><span><b>Mi ${y}</b><small>Verlo a pantalla completa</small></span><span class="wgo" aria-hidden="true">›</span></button>` : ''}
-    ${rows.map(w => `<div class="wrow"><button class="wname" data-act="wrapedit" data-id="${w.id}" aria-label="Editar ${esc(w.title)}"><span>${esc(w.title)}</span><b>${yearBig(w.kind, w.n)}${wrapUnit1(w, w.n) ? ` <small>${esc(wrapUnit1(w, w.n))}</small>` : ''}</b></button>${w.src || w.w?.src ? '<span class="wauto" aria-hidden="true"></span>' : `<button class="iconbtn" data-act="wrapadd" data-id="${w.id}" aria-label="Sumar a ${esc(w.title)}">${icon('plus')}</button>`}</div>`).join('')
-      || `<p class="hint">Lo que sumes en Hoy, en «Tu año en números», y lo que marcas en Hábitos sale aquí.</p>`}
-    ${miss ? `<button class="wstart" data-act="wrapstart"><span><b>Preparar lo que quiero contar</b><small>Ducha, aspiradora, estudiar, flexiones…</small></span>${icon('plus')}</button>` : ''}
-    ${other.length ? `<div class="chips wrap wother">${other.map(w => `<button class="chip" data-act="${w.off ? 'wrapshow' : 'wrapedit'}" data-id="${w.id}">+ ${esc(w.title)}</button>`).join('')}</div>` : ''}
-    <button class="hnew" data-act="wrapnew">${icon('plus')} Añadir algo de ${y}</button></section>`;
+  const d = todayISO(), y = d.slice(5) >= '12-15' ? thisYear() : d.slice(5, 7) === '01' ? thisYear() - 1 : 0; if (!y || wrapSlides(y).length < 3) return '';
+  return `<section class="summary"><button class="wplay" data-act="wrapplay" data-id="${y}"><span><b>Mi ${y}</b><small>Tu año en números</small></span><span class="wgo" aria-hidden="true">›</span></button></section>`;
 }
+// ---- Cuántas: si completas algo que se cuenta por cantidad y el texto no lo dice, lo pregunta
+let amtQ = [], amtWait = false;
+// El título con el de su tarea grande, si es una parte
+function fullT(t) { const p = t.parentId && tasks.find(x => x.id === t.parentId); return p ? `${p.title}: ${t.title}` : t.title; }
+const amtItem = text => wraps.find(w => !w.off && w.kind !== 'tiempo' && w.unit && wHits(w)(text) && !numIn(text, w));
+function askAmt(q) { const w = amtItem(q.text); if (!w) return; if (!amtWait && !$('#amtSheet').classList.contains('show')) amtQ = []; amtQ.push({ ...q, w }); if (amtQ.length === 1) { amtWait = true; setTimeout(showAmt, 0); } }
+function showAmt() {
+  amtWait = false; const q = amtQ[0]; if (!q) return; $('#amtTitle').textContent = q.text; $('#amtLabel').textContent = `Cuántas: ${q.w.unit}`; $('#amtN').value = ''; openSheet('#amtSheet'); setTimeout(() => $('#amtN').focus(), 60);
+}
+function nextAmt() { amtQ.shift(); closeSheets(); if (amtQ.length) { amtWait = true; setTimeout(showAmt, 0); } }
+$('#amtSheet').addEventListener('submit', e => {
+  e.preventDefault(); const q = amtQ[0], n = Math.max(0, Number(String($('#amtN').value).replace(',', '.')) || 0); if (!n) { $('#amtN').focus(); return; }
+  if (q?.task) { const t = tasks.find(x => x.id === q.task); if (t?.done) { t.amt = n; store.put(t).catch(writeFailed); } }
+  else if (q) { const h = habits.find(x => x.id === q.habit); if (h) { h.amts = { ...h.amts, [q.day]: { ...h.amts?.[q.day], [q.step]: n } }; store.putHabit(h).catch(writeFailed); } }
+  nextAmt(); render(); if (q) showToast(`Apuntado: ${n.toLocaleString('es-ES')} ${q.w.unit}`);
+});
+$('#amtNo').addEventListener('click', nextAmt);
+// ---- La ficha de cada cosa
+let wrapId = null, wrapKind = 'veces', wrapMode = 'total', wrapPer = 'semana', wrapDel = false, wrapEdY = 0;
+function wrapFill() { const w = wraps.find(x => x.id === wrapId), cur = w && (wrapKind === 'tiempo') === (w.kind === 'tiempo') ? w.y[wrapEdY] || 0 : 0, t = wrapKind === 'tiempo'; $('#wpN').value = !t && cur ? cur : ''; $('#wpH').value = t && cur ? Math.floor(cur / 60) || '' : ''; $('#wpM').value = t && cur ? Math.round(cur % 60) || '' : ''; }
+function openWrapSheet(id) {
+  const w = id ? wraps.find(x => x.id === id) : null; wrapId = w?.id || null; wrapKind = !w ? 'veces' : w.kind === 'tiempo' ? 'tiempo' : w.unit ? 'cant' : 'veces'; wrapMode = 'total'; wrapPer = 'semana'; wrapDel = false; wrapEdY = thisYear();
+  $('#wpTitle').textContent = w ? w.title : 'Algo que quiero ver'; $('#wpName').value = w ? w.title : ''; $('#wpUnit').value = w ? w.unit : ''; $('#wpWords').value = w ? w.words || '' : '';
+  wrapFill(); $('#wpEach').value = ''; $('#wpTimes').value = ''; $('#wpMonths').value = 12; $('#wpHand').open = false; $('#wpMsg').hidden = true;
+  $('#wpDel').hidden = !w; $('#wpDel').textContent = 'No quiero verlo'; renderWrapForm(); openSheet('#wrapSheet'); if (!w) setTimeout(() => $('#wpName').focus(), 60);
+}
+const wpVal = id => Math.max(0, Number(String($(id).value).replace(',', '.')) || 0);
+const wrapAmount = () => wrapMode === 'calc' ? yearTotal(wrapKind === 'tiempo' ? wpVal('#wpEach') : wpVal('#wpEach') || 1, wpVal('#wpTimes'), wrapPer, wpVal('#wpMonths') || 1) : wrapKind === 'tiempo' ? wpVal('#wpH') * 60 + wpVal('#wpM') : wpVal('#wpN');
+const wrapDraft = () => ({ title: cap($('#wpName').value.trim()), kind: wrapKind === 'tiempo' ? 'tiempo' : 'veces', unit: wrapKind === 'cant' ? $('#wpUnit').value.trim() : '', words: $('#wpWords').value.trim(), src: wraps.find(x => x.id === wrapId)?.src || '' });
+function renderWrapForm() {
+  const time = wrapKind === 'tiempo', calc = wrapMode === 'calc', chip = (k, v, l, on) => `<button type="button" class="chip" aria-pressed="${on}" data-${k}="${v}">${l}</button>`, d = wrapDraft(), y = thisYear();
+  $('#wpKinds').innerHTML = chip('wk', 'veces', 'Veces', wrapKind === 'veces') + chip('wk', 'tiempo', 'Tiempo', time) + chip('wk', 'cant', 'Cantidad', wrapKind === 'cant');
+  $('#wpUnitF').hidden = wrapKind !== 'cant'; $('#wpWords').placeholder = d.title || 'aspiradora, aspirar';
+  const c = d.title ? wrapCalc(d, y) : null, list = c ? [...c.from].sort((a, b) => b[1] - a[1]) : [];
+  $('#wpFrom').innerHTML = !c ? '' : `<b>${list.length ? `En ${y} van ${esc(wrapAmt(d, c.n))}` : `En ${y} no hay nada hecho con ese nombre`}</b>${list.length ? `<span>${list.slice(0, 4).map(([n, v]) => `${esc(n)}: ${esc(wrapAmt(d, v))}`).join('<br>')}${list.length > 4 ? `<br>y ${list.length - 4} más` : ''}</span>` : ''}${c.miss ? `<span>${c.miss === 1 ? 'Una está hecha' : `${c.miss} están hechas`} sin decir cuántas.</span>` : ''}`;
+  $('#wpHow').textContent = wrapKind === 'cant' ? 'Si la tarea lleva el número («15 dominadas») se coge de ahí. Si no, te pregunta cuántas al completarla.' : time ? 'Suma lo que dura cada tarea (su hora de inicio y fin, su tiempo estimado o el temporizador).' : 'Cuenta una cada vez que lo completas.';
+  $('#wpYears').innerHTML = [y, y - 1].map(k => chip('wy', k, k, wrapEdY === k)).join('');
+  $('#wpModes').innerHTML = chip('wm', 'total', 'Un total', !calc) + chip('wm', 'calc', 'Calcularlo', calc);
+  $('#wpPers').innerHTML = [['dia', 'al día'], ['semana', 'a la semana'], ['mes', 'al mes'], ['total', 'en total']].map(([k, l]) => chip('wp', k, l, wrapPer === k)).join('');
+  $('#wpNF').hidden = calc || time; $('#wpTF').hidden = calc || !time; $('#wpCalc').hidden = !calc; $('#wpMonthsF').hidden = wrapPer === 'total';
+  $('#wpEachL').textContent = time ? 'Minutos cada vez' : 'Cuántas cada vez'; $('#wpEach').placeholder = time ? '20' : '15';
+  const n = wrapAmount(); $('#wpOut').textContent = calc && n ? `Más o menos ${wrapAmt(d, n)}` : '';
+}
+$('#wrapSheet').addEventListener('input', () => { $('#wpMsg').hidden = true; renderWrapForm(); });
+$('#wrapSheet').addEventListener('click', e => {
+  const b = e.target.closest('[data-wk], [data-wm], [data-wp], [data-wy]'); if (!b) return;
+  if (b.dataset.wk) { wrapKind = b.dataset.wk; wrapFill(); } if (b.dataset.wm) wrapMode = b.dataset.wm; if (b.dataset.wp) wrapPer = b.dataset.wp; if (b.dataset.wy) { wrapEdY = Number(b.dataset.wy); wrapFill(); }
+  renderWrapForm();
+});
+$('#wrapSheet').addEventListener('submit', e => {
+  e.preventDefault(); const d = wrapDraft(), old = wraps.find(x => x.id === wrapId), n = wrapAmount();
+  if (!d.title) { $('#wpName').focus(); return; }
+  if (wrapKind === 'cant' && !d.unit) { $('#wpMsg').textContent = 'Falta poner qué son: flexiones, km, páginas…'; $('#wpMsg').hidden = false; $('#wpUnit').focus(); return; }
+  // Si cambia de veces a tiempo (o al revés), lo puesto a mano en otros años ya no vale
+  const y = { ...(old && old.kind === d.kind ? old.y : {}) }; if (n) y[wrapEdY] = n; else delete y[wrapEdY];
+  saveRow('wraps', { ...(old || { id: 'w' + uid(), order: Date.now() }), ...d, off: false, y }); render(); openYear();
+});
+$('#wpDel').addEventListener('click', () => {
+  const w = wraps.find(x => x.id === wrapId); if (!w) return; dropRow('wraps', w.id); render(); openYear();
+  showToast(`${w.title} ya no sale en tu año`, () => { saveRow('wraps', w); if (!$('#yearSheet').hidden) renderYear(); });
+});
 // Lo que la app ya sabe de ese año, sin que apuntes nada
 const doneDay = t => t.ptsDay || (t.doneAt ? isoDate(new Date(t.doneAt)) : '') || t.date || '';
 const spentOn = (t, y) => Object.entries(t.focusLog || {}).filter(([d]) => d.startsWith(y)).reduce((s, [, v]) => s + v, 0) || (t.done && doneDay(t).startsWith(y) ? durationMin(t) || Number(t.minutes) || 0 : 0);
@@ -4749,91 +4832,15 @@ function wrapAuto(year) {
   [['books', 'Libros leídos', 'libro', 'libros'], ['movies', 'Películas vistas', 'película', 'películas']].forEach(([k, title, one, many]) => { const l = shelf[k].items.filter(b => b.status === 'read' && (b.finished || '').startsWith(y)); if (l.length) out.push({ id: k, title, big: String(l.length), unit: l.length === 1 ? one : many, fact: (k === 'books' && l.some(b => b.pages) ? `${miles(l.reduce((s, b) => s + (b.pages || 0), 0))} páginas. ` : '') + l.slice(0, 3).map(b => b.title).join(', ') + (l.length > 3 ? '…' : ''), sq: yearSquares('veces', l.length) }); });
   return out;
 }
-// Si algo con ese nombre ya está en tus tareas o hábitos, se puede usar lo que salga de ahí
-function wrapFound(name, y) {
-  const stem = s => fold(s).split(/[^a-z0-9ñ]+/).filter(w => w.length > 3 && !/^(para|pasar|hacer|limpiar|poner|este|esta|todo|toda|veces|tiempo|horas)$/.test(w)).map(w => w.replace(/(es|s)$/, '')), ws = stem(name); if (!ws.length) return null;
-  const hit = s => { const l = stem(s); return ws.every(w => l.some(x => x === w)); }, ys = String(y);
-  const ts = tasks.filter(t => t.done && doneDay(t).startsWith(ys) && hit(t.title)), hd = habits.filter(h => hit(h.name || '')).reduce((s, h) => s + Object.entries(h.log || {}).filter(([d, v]) => v === 1 && d.startsWith(ys)).length, 0);
-  const hb = habits.find(h => h.kind === 'build' && hit(h.name || '')); if (hb) return { hab: hb };
-  const veces = ts.length + hd, min = ts.reduce((s, t) => s + spentOn(t, ys), 0);
-  return veces ? { veces, min } : null;
-}
-function openWrapSheet(id, mode) {
-  const y = wrapYear(), it = id ? wrapRows(y, true).find(r => r.id === id) : null, w = it?.src ? it : it?.w || null, cur = it ? it.n - it.auto : 0;
-  wrapSrc = it?.src || ''; wrapId = it?.w?.id || null; wrapKind = w ? w.kind : 'veces'; wrapMode = mode || 'total'; wrapPer = 'semana'; wrapDel = false;
-  $('#wpTitle').textContent = w ? w.title : `Algo de ${y}`; $('#wpName').value = w ? w.title : ''; $('#wpUnit').value = w ? w.unit : '';
-  $('#wpN').value = cur && wrapKind === 'veces' && wrapMode !== 'suma' ? cur : ''; $('#wpH').value = cur && wrapKind === 'tiempo' && wrapMode !== 'suma' ? Math.floor(cur / 60) || '' : ''; $('#wpM').value = cur && wrapKind === 'tiempo' && wrapMode !== 'suma' ? Math.round(cur % 60) || '' : '';
-  $('#wpEach').value = ''; $('#wpTimes').value = ''; $('#wpMonths').value = y === thisYear() ? Number(todayISO().slice(5, 7)) : 12;
-  $('#wpDel').hidden = !w; $('#wpDel').textContent = wrapSrc ? 'No enseñarlo en mi año' : 'Borrar'; $('#wpMsg').hidden = true;
-  renderWrapForm(); openSheet('#wrapSheet');
-  if (!wrapSrc) setTimeout(() => (w ? wrapKind === 'tiempo' ? $('#wpH') : $('#wpN') : $('#wpName')).focus(), 60);
-}
-const wpVal = id => Math.max(0, Number(String($(id).value).replace(',', '.')) || 0);
-const wrapAmount = () => wrapMode === 'calc' ? yearTotal(wrapKind === 'tiempo' ? wpVal('#wpEach') : wpVal('#wpEach') || 1, wpVal('#wpTimes'), wrapPer, wpVal('#wpMonths') || 1) : wrapKind === 'tiempo' ? wpVal('#wpH') * 60 + wpVal('#wpM') : wpVal('#wpN');
-function renderWrapForm() {
-  const y = wrapYear(), w = wraps.find(x => x.id === wrapId), cur = w && w.kind === wrapKind ? w.y[y] || 0 : 0, time = wrapKind === 'tiempo', calc = wrapMode === 'calc', chip = (k, v, l, on) => `<button type="button" class="chip" aria-pressed="${on}" data-${k}="${v}">${l}</button>`;
-  if ((!cur || wrapSrc) && wrapMode === 'suma') wrapMode = 'total';
-  const src = wrapSrc ? wrapRows(y, true).find(r => r.id === wrapSrc) : null;
-  $('#wpName').hidden = $('#wpKindsF').hidden = !!src; $('#wpSrc').hidden = !src;
-  if (src) $('#wpSrc').innerHTML = `<b>${src.auto ? `${esc(yearBig(src.kind, src.auto))}${wrapUnit(src, src.auto) ? ' ' + esc(wrapUnit(src, src.auto)) : ''}` : 'Todavía nada'}</b><span>${wrapSrc === 'c:estudio' ? 'Se suma solo con el temporizador y las tareas de Estudio.' : wrapSrc.startsWith('l:') ? 'Se suma solo cada vez que haces la tarea.' : 'Se suma solo cada vez que marcas el hábito.'} Si hiciste más antes de empezar a apuntarlo, añádelo aquí.</span>`;
-  $('#wpKinds').innerHTML = chip('wk', 'veces', 'En veces', !time) + chip('wk', 'tiempo', 'En tiempo', time);
-  $('#wpModes').innerHTML = (cur && !src ? chip('wm', 'suma', 'Sumar', wrapMode === 'suma') : '') + chip('wm', 'total', src ? 'Lo de antes' : `El total de ${y}`, wrapMode === 'total') + chip('wm', 'calc', 'Calcularlo', calc);
-  $('#wpPers').innerHTML = [['dia', 'al día'], ['semana', 'a la semana'], ['mes', 'al mes'], ['total', 'en total']].map(([k, l]) => chip('wp', k, l, wrapPer === k)).join('');
-  $('#wpUnitF').hidden = time || !!src; $('#wpNF').hidden = calc || time; $('#wpTF').hidden = calc || !time; $('#wpCalc').hidden = !calc; $('#wpMonthsF').hidden = wrapPer === 'total';
-  $('#wpEachL').textContent = time ? 'Minutos cada vez' : 'Cuántas cada vez'; $('#wpEach').placeholder = time ? '20' : '15';
-  const n = wrapAmount(), sum = wrapMode === 'suma' ? cur + n : n, unit = time ? '' : ' ' + ($('#wpUnit').value.trim() || 'veces');
-  $('#wpOut').textContent = calc ? (n ? `En ${y}, más o menos ${yearBig(wrapKind, n)}${unit}` : '') : wrapMode === 'suma' ? `Llevas ${yearBig(wrapKind, cur)}${unit}${n ? ` y pasarás a ${yearBig(wrapKind, sum)}` : ''}` : '';
-  const f0 = src ? null : wrapFound($('#wpName').value, y), f = f0?.hab ? null : f0, v = f && (time ? f.min : f.veces);
-  $('#wpFound').hidden = !v || (v === n && wrapMode === 'total'); if (v) { $('#wpFound').dataset.v = v; $('#wpFound').innerHTML = `<span>En tus tareas y hábitos de ${y} sale ${yearBig(wrapKind, v)}${time ? '' : v === 1 ? ' vez' : ' veces'}</span><b>Usarlo</b>`; }
-  if (f0?.hab) { $('#wpFound').hidden = false; $('#wpFound').dataset.v = ''; $('#wpFound').dataset.h = f0.hab.id; $('#wpFound').innerHTML = `<span>Ya tienes el hábito «${esc(f0.hab.name)}», que se suma solo</span><b>Unirlos</b>`; } else delete $('#wpFound').dataset.h;
-}
-$('#wrapSheet').addEventListener('input', () => { $('#wpMsg').hidden = true; renderWrapForm(); });
-$('#wrapSheet').addEventListener('click', e => {
-  const b = e.target.closest('[data-wk], [data-wm], [data-wp]');
-  if (b) { if (b.dataset.wk) wrapKind = b.dataset.wk; if (b.dataset.wm) { wrapMode = b.dataset.wm; if (wrapMode === 'suma') ['#wpN', '#wpH', '#wpM'].forEach(i => { $(i).value = ''; }); } if (b.dataset.wp) wrapPer = b.dataset.wp; renderWrapForm(); return; }
-  if (e.target.closest('#wpFound') && $('#wpFound').dataset.h) { const h = habits.find(x => x.id === $('#wpFound').dataset.h); if (h) { const k = counted(h) && isMin(h) ? 'tiempo' : 'veces'; wrapSrc = 'h:' + h.id; if (k !== wrapKind) ['#wpN', '#wpH', '#wpM'].forEach(i => { $(i).value = ''; }); wrapKind = k; $('#wpTitle').textContent = h.name; $('#wpName').value = h.name; renderWrapForm(); } return; }
-  if (e.target.closest('#wpFound')) { const v = Number($('#wpFound').dataset.v); wrapMode = 'total'; if (wrapKind === 'tiempo') { $('#wpH').value = Math.floor(v / 60) || ''; $('#wpM').value = v % 60 || ''; } else $('#wpN').value = v; renderWrapForm(); }
-});
-$('#wrapSheet').addEventListener('submit', e => {
-  e.preventDefault();
-  const title = cap($('#wpName').value.trim()), n = wrapAmount(), y = wrapYear(), old = wraps.find(x => x.id === wrapId) || (wrapSrc && wraps.find(x => x.src === wrapSrc));
-  if (!title) { $('#wpName').focus(); return; }
-  const same = old && old.kind === wrapKind, base = wrapMode === 'suma' && same ? old.y[y] || 0 : 0;
-  // Si cambia de veces a tiempo (o al revés), lo de otros años ya no vale
-  saveRow('wraps', { ...(old || { id: 'w' + uid(), order: Date.now() }), title, kind: wrapKind, unit: $('#wpUnit').value.trim(), src: wrapSrc, off: false, log: same ? old.log : {}, y: { ...(same ? old.y : {}), [y]: base + n } });
-  closeSheets(); render(); if (yearBack) openYear(); else if (!wrapSrc) showToast(`${title}: ${yearBig(wrapKind, base + n)} en ${y}`, old ? () => saveRow('wraps', old) : null);
-});
-$('#wpDel').addEventListener('click', () => {
-  if (wrapSrc) { const it = wrapRows(wrapYear(), true).find(r => r.id === wrapSrc), old = it?.w; closeSheets(); if (it) { saveRow('wraps', { ...(old || { id: 'w' + uid(), order: Date.now(), src: it.src, y: {} }), title: it.title, kind: it.kind, unit: it.unit, off: true }); showToast(`${it.title} ya no sale en tu año`); } render(); if (yearBack) openYear(); return; }
-  if (!wrapDel) { wrapDel = true; $('#wpDel').textContent = 'Toca otra vez para borrarlo'; return; }
-  const w = wraps.find(x => x.id === wrapId); closeSheets(); if (w) { dropRow('wraps', w.id); showToast(`Borrado: ${w.title}`, () => { saveRow('wraps', w); render(); }); } render(); if (yearBack) openYear();
-});
-// Lo que se pidió contar, listo para crear de una vez (si ya existe sin cantidad, se le añade)
-const STARTER = [['Ducha', /^duch/, ''], ['Pasar la aspiradora', /aspirador/, 'min'], ['Estudiar', /^estudi(ar|o)$/, 'min'], ['Flexiones', /flexion/, 'flexiones'], ['Sentadillas', /sentadilla/, 'sentadillas'], ['Dominadas', /dominada/, 'dominadas'], ['Leer', /^leer\b/, 'páginas']];
-const starterList = () => extra.prefs?.contarListo ? [] : STARTER.map(([name, re, unit]) => ({ name, re, unit })).filter(s => !(s.name === 'Estudiar' && studyCat()) && !wrapRows(thisYear(), true).some(r => s.re.test(fold(r.title).trim())));
-function openStarter() {
-  $('#startBody').innerHTML = starterList().map((s, i) => `<div class="strow"><label class="chk"><input type="checkbox" data-st="${i}" checked><span>${esc(s.name)}</span></label><span class="stn"><span>${esc(s.unit === 'min' ? 'en minutos' : s.unit || 'veces')}</span></span></div>`).join('');
-  openSheet('#startSheet');
-}
-$('#startSheet').addEventListener('submit', e => {
-  e.preventDefault(); const base = Date.now();
-  starterList().map((s, i) => [s, i]).filter(([, i]) => document.querySelector(`[data-st="${i}"]`)?.checked).forEach(([s, i]) => {
-    const min = s.unit === 'min';
-    saveRow('wraps', { id: 'w' + uid(), order: base + i, title: s.name, kind: min ? 'tiempo' : 'veces', unit: min ? '' : s.unit, y: {} });
-  });
-  startDone(); openYear();
-});
-function startDone() { extra.prefs = { ...extra.prefs, contarListo: true }; store.saveExtra('prefs').catch(writeFailed); closeSheets(); render(); }
-$('#startNo').addEventListener('click', startDone);
 // Las pantallas: una por cosa, con un número enorme y un cuadradito por cada tanto
 const WCOLS = [['#2747c9', '#ffffff'], ['#ffd23f', '#1b1e1c'], ['#b3261e', '#ffffff'], ['#bfe8c9', '#12351d'], ['#46377d', '#ffffff'], ['#ff9f6b', '#2b1206'], ['#14532d', '#ffffff'], ['#f5b8cf', '#3d0f22']];
 let wrapS = [], wrapI = 0, wrapBack = null;
 function wrapSlides(y) {
-  const mine = wrapRows(y).map(w => ({ id: w.id, title: w.title, big: yearBig(w.kind, w.n), unit: wrapUnit1(w, w.n), fact: yearFact(w.kind, w.n, w.unit, wrapDays(y)), sq: yearSquares(w.kind, w.n), tu: wrapUnit(w, w.n) })), auto = wrapAuto(y);
-  return [{ id: 'ini' }, ...auto.slice(0, 1), ...mine, ...auto.slice(1), { id: 'fin', list: [...mine, ...auto] }];
+  const no = new Set(extra.prefs?.wrapNo || []), mine = wrapRows(y).filter(w => w.n > 0).map(w => ({ id: w.id, title: w.title, big: yearBig(w.kind, w.n), unit: wrapUnit1(w, w.n), fact: yearFact(w.kind, w.n, w.unit, wrapDays(y)), sq: yearSquares(w.kind, w.n), tu: wrapUnit(w, w.n) })), auto = wrapAuto(y).filter(a => !no.has(a.id)), dias = auto.filter(a => a.id === 'dias');
+  return [{ id: 'ini' }, ...dias, ...mine, ...auto.filter(a => a.id !== 'dias'), { id: 'fin', list: [...mine, ...auto] }];
 }
-function openWrap() {
-  wrapS = wrapSlides(wrapYear()); wrapI = 0; wrapBack = document.activeElement; $('#wrapView').hidden = false; drawWrap(); $('#wrapView').focus();
+function openWrap(year) {
+  wrapY = year; wrapS = wrapSlides(wrapYear()); wrapI = 0; wrapBack = document.activeElement; $('#wrapView').hidden = false; drawWrap(); $('#wrapView').focus();
 }
 function closeWrap() { $('#wrapView').hidden = true; wrapBack?.focus?.({ preventScroll: true }); }
 function wrapGo(d) { const n = wrapI + d; if (n < 0 || n >= wrapS.length) return; wrapI = n; drawWrap(); }
@@ -5634,14 +5641,7 @@ $('#list').addEventListener('click', e => {
   else if (act === 'organize') openOrg();
   else if (act === 'monthsum') openMonthSum();
   else if (act === 'closeday') openCloseDay();
-  else if (act === 'yearopen') openYear();
-  else if (act === 'wrapnew') openWrapSheet(null);
-  else if (act === 'wrapedit') openWrapSheet(id);
-  else if (act === 'wrapadd') openWrapSheet(id, 'suma');
-  else if (act === 'wrapyear') { wrapY = wrapYear() + Number(el.dataset.d); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
-  else if (act === 'wrapstart') openStarter();
-  else if (act === 'wrapshow') { const w = wraps.find(x => x.id === id); if (w) { saveRow('wraps', { ...w, off: false }); render(); } }
-  else if (act === 'wrapplay') openWrap();
+  else if (act === 'wrapplay') openWrap(Number(id));
   else if (act === 'goalnew') openGoalSheet(null);
   else if (act === 'goaledit') openGoalSheet(id);
   else if (act === 'goalstep') { const g = goals.find(x => x.id === id); if (g) { saveRow('goals', { ...g, cur: Math.max(0, (g.cur || 0) + Number(el.dataset.d)) }); render(); } }

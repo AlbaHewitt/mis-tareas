@@ -1453,31 +1453,19 @@
   .legend { font-size: 14px; } .legend i { width: 13px; height: 13px; border-radius: 3px; }
   .year { grid-template-columns: 28px repeat(31, minmax(0, 1fr)); gap: 3px 2px; } .year .ml { font-size: 13px; font-weight: 400; line-height: 1.1; } .year .ml.on { font-weight: 700; } .year i { aspect-ratio: auto; height: 17px; border-radius: 3px; }
   /* Tu año en números */
-  .wyear { display: inline-flex; align-items: center; font: 700 16px var(--f-display); }
   .wplay { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 92px; margin: 8px 0 6px; padding: 14px 18px; border: 0; border-radius: 22px; background: var(--accent); color: var(--accent-ink); text-align: left; }
   .wplay b { display: block; font: 700 34px/1.05 var(--f-display); } .wplay small { font-size: 15px; } .wgo { font: 700 34px/1 var(--f-display); }
-  .wrow { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); } .wrow .iconbtn { margin-right: -10px; color: var(--muted); }
-  .wname { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 54px; padding: 12px 0; border: 0; background: transparent; color: var(--text); font: 400 16px/1.3 var(--f-body); text-align: left; }
-  .wname span { min-width: 0; overflow-wrap: anywhere; } .wname b { flex: none; max-width: 60%; font: 700 20px/1.1 var(--f-display); text-align: right; } .wname small { font: 400 14px var(--f-body); color: var(--muted); }
   #repeatField { grid-column: 1 / -1; }
   .vrow { display: flex; align-items: center; gap: 2px; min-height: 62px; border-bottom: 1px solid var(--border); } .vb { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 8px 4px; border: 0; background: transparent; color: var(--text); font: 400 16px/1.3 var(--f-body); text-align: left; overflow-wrap: anywhere; } .vb small { font-size: 14px; color: var(--muted); } .vrow.due .vb small { color: var(--text); } .vbar { display: block; height: 5px; margin-top: 3px; max-width: 220px; border-radius: 3px; background: var(--sunken); overflow: hidden; } .vbar i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
   .rt-foot { display: flex; gap: 18px; padding: 2px 0 8px; } .rt-foot button { min-height: 44px; border: 0; padding: 0; background: transparent; color: var(--accent); font: 700 15px var(--f-body); }
   .rst .tm { color: var(--muted); font-size: 15px; margin-right: 8px; font-variant-numeric: tabular-nums; } .rst.cur .tm { color: var(--accent); font-weight: 700; }
   .hab .rst .xb b, #detailBody .rst .xb b { font-weight: 400; } #detailBody .xsub, .hab .xsub { margin-left: 0; }
   .hli .tfoc { margin-right: -4px; } .hli.now .tfoc { color: var(--accent-ink); }
-  .yrow { display: flex; align-items: center; gap: 6px; min-height: 64px; border-bottom: 1px solid var(--border); } .yrow .yn { flex: 1; min-width: 0; min-height: 56px; border: 0; padding: 6px 0; background: transparent; color: var(--text); text-align: left; font: 400 17px/1.3 var(--f-body); overflow-wrap: anywhere; }
-  .yn b { font-weight: 700; } .yn small { display: block; color: var(--muted); font-size: 14px; } .yadd { flex: none; width: 52px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; padding: 0; background: var(--accent-soft); color: var(--accent); } .yadd.open { background: transparent; color: var(--muted); } .yck { width: 52px; flex: none; display: grid; place-items: center; }
-  
-  .yadd svg { width: 22px; height: 22px; } .yform { display: flex; gap: 8px; padding: 0 0 12px; }
-  .yform .inp { flex: 1; min-width: 0; } .yform .btn { flex: none; padding: 0 14px; }
-  .yitem { border-bottom: 1px solid var(--border); } .yitem .yrow { border: 0; }
-  .wother { margin-top: 12px; } .wauto { width: 34px; flex: none; }
-  .wstart { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: 16px; background: var(--accent-soft); color: var(--text); text-align: left; } .wstart b { display: block; font: 700 17px/1.25 var(--f-display); } .wstart small { font-size: 14px; color: var(--muted); } .wstart .ic { color: var(--accent); }
-  .wsrc { margin: 0; display: grid; gap: 4px; color: var(--muted); font-size: 15px; line-height: 1.35; } .wsrc[hidden] { display: none; } .wsrc b { font: 700 30px/1.05 var(--f-display); color: var(--text); }
-  .strow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; border-bottom: 1px solid var(--border); } .strow .chk { flex: 1; min-width: 0; font-size: 16px; } .strow small { display: block; font-size: 13px; color: var(--muted); } .stn { display: flex; align-items: center; gap: 6px; flex: none; width: 148px; font-size: 14px; color: var(--muted); } .stn .inp { width: 62px; padding: 8px; text-align: center; }
+  #yearBody .yh { margin: 26px 0 8px; font: 700 18px/1.25 var(--f-display); } .yrow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; font: 400 17px/1.3 var(--f-body); } .yrow > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .yrow small { display: block; color: var(--muted); font-size: 14px; } .yrow .go { color: var(--muted); font-style: normal; }
+  #yearBody .secrow { font-size: 16px; } #yearBody .wplay { margin-top: 18px; } .whand { display: grid; gap: 12px; padding-top: 10px; }
+  .wsrc { margin: 0; display: grid; gap: 4px; color: var(--muted); font-size: 15px; line-height: 1.35; } .wsrc[hidden] { display: none; } .wsrc b { font: 700 18px/1.25 var(--f-display); color: var(--text); }
   .hamt { display: flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 4px 0 6px; color: var(--c); font: 700 14px var(--f-body); text-align: left; } .hamt .ic { width: 14px; height: 14px; }
   .wcalc { display: grid; gap: 12px; } .wcalc[hidden] { display: none; } .wout { margin: 0; font: 700 18px/1.3 var(--f-display); } .wout:empty { display: none; }
-  .wfound { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--accent-soft); color: var(--text); font: 400 15px/1.3 var(--f-body); text-align: left; } .wfound b { color: var(--accent); } .wfound[hidden] { display: none; }
   .wview { position: fixed; inset: 0; z-index: 38; background: var(--wb); color: var(--wi); display: flex; flex-direction: column; padding: calc(var(--safe-t) + 12px) max(22px, var(--safe-r)) calc(var(--safe-b) + 22px) max(22px, var(--safe-l)); overflow: hidden; outline: 0; -webkit-user-select: none; user-select: none; }
   .wview[hidden] { display: none; }
   .wbars { display: flex; gap: 4px; } .wbars i { flex: 1; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--wi) 30%, transparent); } .wbars i.on { background: var(--wi); }
@@ -1708,6 +1696,7 @@
       <button type="button" id="openAccount" data-cloud><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Cuenta<span class="go">›</span></button>
       <button type="button" id="openPush"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Avisos<span class="go">›</span></button>
       <button type="button" id="openPrefs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Personalizar<span class="go">›</span></button>
+      <button type="button" id="openYear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></svg>Tu año en números<span class="go">›</span></button>
       <button type="button" id="openIO"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M3 13l4 4 4-4M17 20V7M13 11l4-4 4 4"/></svg>Traer y llevar tus cosas<span class="go">›</span></button>
       <button type="button" id="openTrash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Borrado recientemente<span class="go">›</span></button>
       <button type="button" id="menuProg" class="simple-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Progreso<span class="go">›</span></button>
@@ -1934,8 +1923,9 @@
         <li><b>Agenda:</b> Semana o Mes; toca un día para verlo entero. Toca un hueco para apuntar a esa hora o mantén pulsada una tarea para moverla.</li>
         <li><b>Listas:</b> Sin fecha, Con bandera, la Compra, Libros, Películas, Estudio, Cada cierto tiempo, <b>Proyectos</b> y <b>Mis listas</b>; dentro de cada uno se crean. Para llevar una tarea a un proyecto: <b>⋯ → Mover a un proyecto</b>.</li>
         <li><b>Partes:</b> divide algo grande (un examen) en partes repartidas por días; las del mismo día salen juntas.</li>
-        <li><b>Hábitos:</b> para hacer, para dejar y rutinas con horario. Cada uno puede llevar su cuenta: 20 flexiones, 10 páginas, 15 minutos… Un toque apunta lo normal, y todo se suma solo en <b>Tu año en números</b>.</li>
-        <li><b>Progreso:</b> tu año en números (apunta lo que quieras contar y míralo a pantalla completa), el año en cuadraditos, tiempo dedicado, tus semanas y metas del año.</li>
+        <li><b>Hábitos:</b> para hacer, para dejar y rutinas con horario. Cada uno puede llevar su cuenta: 20 flexiones, 10 páginas, 15 minutos… Un toque apunta lo normal.</li>
+        <li><b>Tu año en números:</b> en Ajustes eliges qué quieres ver a final de año (dominadas, aspiradora, leer…) y se calcula solo con lo que vas completando. El resumen sale en Progreso al acabar el año.</li>
+        <li><b>Progreso:</b> el año en cuadraditos, tiempo dedicado, tus semanas y metas del año.</li>
         <li><b>En ⋯:</b> avisos, personalizar (y “Qué se ve”), traer y llevar tus cosas, la papelera y la cuenta.</li>
       </ul>
     </details>
@@ -2193,44 +2183,46 @@
 <form class="sheet" id="wrapSheet" autocomplete="off" novalidate hidden>
   <div class="grab"></div>
   <div class="inner">
-    <div class="sheet-head"><h3 id="wpTitle">Algo de este año</h3><button type="button" class="btn ghost" data-close>Cancelar</button></div>
-    <input class="inp title" type="text" id="wpName" placeholder="p. ej. Flexiones, Pasar la aspiradora" maxlength="60" aria-label="Qué cuentas">
-    <p class="wsrc" id="wpSrc" hidden></p>
-    <div class="field" id="wpKindsF"><span class="label">Cómo se cuenta</span><div class="chips wrap" id="wpKinds"></div></div>
-    <button type="button" class="wfound" id="wpFound" hidden></button>
-    <div class="field"><span class="label">Cuánto</span><div class="chips wrap" id="wpModes"></div></div>
-    <label class="field" id="wpNF"><span class="label">Cuántas</span><input class="inp" type="number" id="wpN" inputmode="decimal" min="0" step="any" placeholder="3650"></label>
-    <div class="grid2" id="wpTF" hidden><label class="field"><span class="label">Horas</span><input class="inp" type="number" id="wpH" inputmode="numeric" min="0" placeholder="17"></label>
-      <label class="field"><span class="label">Minutos</span><input class="inp" type="number" id="wpM" inputmode="numeric" min="0" placeholder="20"></label></div>
-    <div class="wcalc" id="wpCalc" hidden>
-      <div class="grid2"><label class="field"><span class="label" id="wpEachL">Cuántas cada vez</span><input class="inp" type="number" id="wpEach" inputmode="decimal" min="0" step="any"></label>
-        <label class="field"><span class="label">Cuántas veces</span><input class="inp" type="number" id="wpTimes" inputmode="decimal" min="0" step="any" placeholder="2"></label></div>
-      <div class="chips wrap" id="wpPers"></div>
-      <label class="field" id="wpMonthsF"><span class="label">Durante cuántos meses</span><input class="inp" type="number" id="wpMonths" inputmode="decimal" min="0" max="12" step="any"></label>
-    </div>
-    <label class="field" id="wpUnitF"><span class="label">Qué son (si no pones nada, «veces»)</span><input class="inp" type="text" id="wpUnit" maxlength="20" placeholder="flexiones, km, cafés…" autocomplete="off"></label>
-    <p class="wout" id="wpOut" aria-live="polite"></p>
+    <div class="sheet-head"><h3 id="wpTitle">Algo que quiero ver</h3><button type="button" class="btn ghost" data-back="#yearSheet">Atrás</button></div>
+    <input class="inp title" type="text" id="wpName" placeholder="p. ej. Dominadas, Pasar la aspiradora" maxlength="60" aria-label="Qué quieres ver">
+    <div class="field"><span class="label">Qué quiero saber</span><div class="chips wrap" id="wpKinds"></div></div>
+    <label class="field" id="wpUnitF"><span class="label">Qué son</span><input class="inp" type="text" id="wpUnit" maxlength="20" placeholder="dominadas, km, páginas…"></label>
+    <p class="hint" id="wpHow"></p>
+    <label class="field"><span class="label">Contar lo que lleve estas palabras (si no pones nada, el nombre)</span><input class="inp" type="text" id="wpWords" maxlength="120"></label>
+    <p class="wsrc" id="wpFrom" aria-live="polite"></p>
+    <details class="box-card" id="wpHand"><summary>Sumar a mano lo que no está en la app</summary>
+      <div class="whand"><div class="chips wrap" id="wpYears"></div><div class="chips wrap" id="wpModes"></div>
+      <label class="field" id="wpNF"><span class="label">Cuántas</span><input class="inp" type="number" id="wpN" inputmode="decimal" min="0" step="any"></label>
+      <div class="grid2" id="wpTF" hidden><label class="field"><span class="label">Horas</span><input class="inp" type="number" id="wpH" inputmode="numeric" min="0"></label>
+        <label class="field"><span class="label">Minutos</span><input class="inp" type="number" id="wpM" inputmode="numeric" min="0"></label></div>
+      <div class="wcalc" id="wpCalc" hidden>
+        <div class="grid2"><label class="field"><span class="label" id="wpEachL">Cuántas cada vez</span><input class="inp" type="number" id="wpEach" inputmode="decimal" min="0" step="any"></label>
+          <label class="field"><span class="label">Cuántas veces</span><input class="inp" type="number" id="wpTimes" inputmode="decimal" min="0" step="any" placeholder="2"></label></div>
+        <div class="chips wrap" id="wpPers"></div>
+        <label class="field" id="wpMonthsF"><span class="label">Durante cuántos meses</span><input class="inp" type="number" id="wpMonths" inputmode="decimal" min="0" max="12" step="any"></label>
+      </div>
+      <p class="wout" id="wpOut" aria-live="polite"></p></div>
+    </details>
     <p class="hint" id="wpMsg" role="alert" style="color:var(--danger)" hidden></p>
     <button class="btn primary block" type="submit">Guardar</button>
-    <button class="btn danger block" type="button" id="wpDel" hidden>Borrar</button>
+    <button class="btn danger block" type="button" id="wpDel" hidden>No quiero verlo</button>
   </div>
 </form>
-<!-- Hoja: crear de una vez lo que quieres contar -->
-<form class="sheet" id="startSheet" autocomplete="off" novalidate hidden>
+<!-- Hoja: cuántas has hecho -->
+<form class="sheet" id="amtSheet" autocomplete="off" novalidate hidden>
   <div class="grab"></div>
   <div class="inner">
-    <div class="sheet-head"><h3>Lo que quiero contar</h3><button type="button" class="btn ghost" data-close>Cancelar</button></div>
-    <p class="hint">No son hábitos: solo se cuentan, el día que los hagas. Cada vez apuntas el número que sea.</p>
-    <div id="startBody"></div>
-    <button class="btn primary block" type="submit">Crear los marcados</button>
-    <button class="btn ghost block" type="button" id="startNo">No, gracias</button>
+    <div class="sheet-head"><h3 id="amtTitle"></h3></div>
+    <label class="field"><span class="label" id="amtLabel"></span><input class="inp" type="number" id="amtN" inputmode="decimal" min="0" step="any"></label>
+    <button class="btn primary block" type="submit">Guardar</button>
+    <button class="btn ghost block" type="button" id="amtNo">Ahora no</button>
   </div>
 </form>
-<!-- Hoja: tu año en números, desde Hoy -->
+<!-- Hoja: tu año en números (Ajustes) -->
 <div class="sheet" id="yearSheet" hidden>
   <div class="grab"></div>
   <div class="inner">
-    <div class="sheet-head"><h3 id="yearTitle">Tu año en números</h3><button type="button" class="btn ghost" data-close>Cerrar</button></div>
+    <div class="sheet-head"><h3 id="yearTitle">Tu año en números</h3><button type="button" class="btn ghost" data-back="#menuSheet">Atrás</button></div>
     <div id="yearBody"></div>
   </div>
 </div>
