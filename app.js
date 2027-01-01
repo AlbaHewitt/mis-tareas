@@ -69,7 +69,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '60';
+document.documentElement.dataset.v = '61';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -184,7 +184,7 @@ function clean(t) {
 }
 function cleanHabit(h) {
   const log = {};
-  Object.entries(h.log || {}).sort().slice(-400).forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && [1, -1].includes(Number(v))) log[k] = Number(v); });
+  Object.entries(h.log || {}).sort().slice(-1200).forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && [1, -1].includes(Number(v))) log[k] = Number(v); });
   const kind = ['quit', 'sleep', 'routine'].includes(h.kind) ? h.kind : 'build';
   const hm = (v, d) => /^\d{2}:\d{2}$/.test(v || '') ? v : d;
   const out = {
@@ -199,9 +199,11 @@ function cleanHabit(h) {
   if (kind === 'build' && out.freq === 'weekly' && Array.isArray(h.days)) { const ds = [...new Set(h.days.map(Number))].filter(d => d >= 0 && d <= 6); if (ds.length) { out.days = ds; out.target = ds.length; } }
   // Mensual en días concretos del mes (p. ej. el 1 y el 15): las veces al mes son esos días
   if (kind === 'build' && out.freq === 'monthly' && Array.isArray(h.mdays)) { const ds = [...new Set(h.mdays.map(Number))].filter(d => d >= 1 && d <= 31).sort((a, b) => a - b); if (ds.length) { out.mdays = ds; out.target = ds.length; } }
-  if (kind === 'build' && out.freq === 'daily' && Number(h.qty) > 1) {
-    const counts = {}; Object.entries(h.counts || {}).sort().slice(-400).forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number(v) >= 0) counts[k] = Math.round(Number(v)); });
+  // Lo que se apunta cada vez: una cantidad (20 flexiones) o minutos (unit "min"). whole = de un toque se apunta lo normal; si no, se va sumando hasta llegar
+  if (kind === 'build' && Number(h.qty) >= 1) {
+    const counts = {}; Object.entries(h.counts || {}).sort().slice(-1200).forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number(v) >= 0) counts[k] = Math.round(Number(v)); });
     Object.assign(out, { qty: Math.min(1e6, Math.round(Number(h.qty))), unit: String(h.unit || '').slice(0, 20), counts });
+    if (h.whole) out.whole = true;
   }
   if (kind === 'sleep') {
     const nights = {};
@@ -262,7 +264,7 @@ const cleanGoal = g => ({ title: String(g.title || '').slice(0, 120), kind: ['ma
   unit: String(g.unit || '').slice(0, 20), cur: Math.max(0, Math.min(1e7, Number(g.cur) || 0)), ref: String(g.ref || '').slice(0, 80), projects: (Array.isArray(g.projects) ? g.projects : []).map(String).slice(0, 30),
   year: Number(g.year) || new Date().getFullYear(), order: Number(g.order) || Date.now() });
 // Tu año en números: cada cosa guarda su total de cada año (veces, o minutos si es tiempo)
-const cleanWrap = w => ({ title: String(w.title || '').slice(0, 60), kind: w.kind === 'tiempo' ? 'tiempo' : 'veces', unit: String(w.unit || '').slice(0, 20), order: Number(w.order) || Date.now(),
+const cleanWrap = w => ({ title: String(w.title || '').slice(0, 60), kind: w.kind === 'tiempo' ? 'tiempo' : 'veces', unit: String(w.unit || '').slice(0, 20), order: Number(w.order) || Date.now(), src: String(w.src || '').slice(0, 80), off: !!w.off,
   y: Object.fromEntries(Object.entries(w.y && typeof w.y === 'object' ? w.y : {}).filter(([k, v]) => /^\d{4}$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Math.min(1e8, Number(v))])) });
 const ROWS = { projects: [() => projects, v => { projects = v; }, cleanProject], shop: [() => shop, v => { shop = v; }, cleanShop], notes: [() => notes, v => { notes = v; }, cleanNote], trash: [() => trash, v => { trash = v; }, cleanTrash], goals: [() => goals, v => { goals = v; }, cleanGoal], wraps: [() => wraps, v => { wraps = v; }, cleanWrap] };
 // La compra, si está compartida, vive en shared/<código>/shop en vez de en tu cuenta
@@ -1830,15 +1832,14 @@ function periodDotsHTML(h) {
 }
 // Una fila: el círculo, el nombre (se toca para editarlo) con cómo va, y sus días a la derecha
 function habitRowHTML(h) {
-  const s = habitStreak(h), today = todayISO(), v = h.log[today], ok = v === 1, P = PUNIT[h.freq], quit = h.kind === 'quit', qty = !quit && h.qty > 1;
-  const step = qty && h.qty >= 1000 ? Math.round(h.qty / 10) : 1;
+  const s = habitStreak(h), today = todayISO(), v = h.log[today], ok = v === 1, P = PUNIT[h.freq], quit = h.kind === 'quit', qty = counted(h), nHoy = qty ? countOf(h) : 0, ajus = qty && !habOrdering && (!h.whole || openGroups.has('amt-' + h.id));
   const how = quit ? (v === -1 ? 'hoy has caído' : s ? `${s} ${P ? P[s === 1 ? 0 : 1] : s === 1 ? 'día' : 'días'} sin caer` : 'empieza hoy')
     : P ? `${periodCount(h, periodStart(h, today))} de ${h.target} ${P[2]}${s > 1 ? ` · ${s} ${P[1]} ${h.freq === 'weekly' ? 'seguidas' : 'seguidos'}` : ''}`
     : ok ? `hecho${s > 1 ? `, ${s} seguidos` : ''}` : s ? (s === 1 ? '1 día' : `${s} días seguidos`) : 'sin empezar';
   const days = habOrdering ? moveBtns(h) : h.freq === 'monthly' && h.mdays?.length ? mdotsHTML(h) : h.freq === 'monthly' || h.freq === 'yearly' ? periodDotsHTML(h) : dotsHTML(h);
   return `<div class="hab hd ${h.kind}" style="--c:${quit ? 'var(--k-turquesa)' : 'var(--k-verde)'}">
-    <button class="hcheck ${ok ? 'on' : ''}" ${qty && !ok ? `data-act="hcount" data-d="${step}"` : 'data-act="hok"'} data-id="${h.id}" aria-pressed="${ok}" aria-label="${quit ? 'Hoy lo he evitado' : 'Hecho hoy'}: ${esc(h.name)}"><span>${TICK('var(--surface)')}</span></button>
-    <div class="hb"><button class="hname" data-act="hedit" data-id="${h.id}" aria-label="Editar ${esc(h.name)}">${esc(h.name)}<small>${h.time ? h.time + ' · ' : ''}${how}</small></button>${quit && !habOrdering ? `<button class="hfall${v === -1 ? ' on' : ''}" data-act="hbad" data-id="${h.id}" aria-pressed="${v === -1}">${v === -1 ? 'No he caído' : 'He caído'}</button>` : ''}</div>${days}${qty && !habOrdering ? countHTML(h) : ''}</div>`;
+    <button class="hcheck ${ok ? 'on' : ''}" data-act="hok" data-id="${h.id}" aria-pressed="${ok}" aria-label="${quit ? 'Hoy lo he evitado' : 'Hecho hoy'}: ${esc(h.name)}"><span>${TICK('var(--surface)')}</span></button>
+    <div class="hb"><button class="hname" data-act="hedit" data-id="${h.id}" aria-label="Editar ${esc(h.name)}">${esc(h.name)}<small>${h.time ? h.time + ' · ' : ''}${how}</small></button>${quit && !habOrdering ? `<button class="hfall${v === -1 ? ' on' : ''}" data-act="hbad" data-id="${h.id}" aria-pressed="${v === -1}">${v === -1 ? 'No he caído' : 'He caído'}</button>` : ''}${qty && h.whole && !habOrdering ? `<button class="hamt" data-act="gopen" data-key="amt-${h.id}" aria-expanded="${ajus}" aria-label="Cambiar cuánto: ${esc(h.name)}">${esc(amtTxt(h, nHoy || h.qty))}${nHoy ? ' hoy' : ''} ${icon('pencil')}</button>` : ''}</div>${days}${ajus ? countHTML(h) : ''}</div>`;
 }
 function habitsViewHTML() {
   const today = todayISO(), all = sortedHabits(), due = all.filter(h => habitDue(h, today) && applies(h, today)), nOk = due.filter(habitDoneToday).length;
@@ -1886,6 +1887,7 @@ function seedHabits() {
   render();
 }
 let editingHabit = null, hKind = 'build', hFreq = 'daily', hDelArmed = false;
+let hMeas = 'no', hWhole = true; // qué se apunta en cada hábito
 function renderHabitChips() {
   document.querySelectorAll('#hKind [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === hKind));
   document.querySelectorAll('#hFreq [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === hFreq));
@@ -1896,7 +1898,12 @@ function renderHabitChips() {
   $('#hSleepFields').hidden = hKind !== 'sleep';
   $('#hRoutineFields').hidden = hKind !== 'routine';
   if (hKind === 'routine') renderSteps();
-  $('#hQtyField').hidden = hKind !== 'build' || hFreq !== 'daily';
+  const ms = hKind === 'build', prev = habits.find(x => x.id === editingHabit), old = prev ? pastDays(prev).length : 0;
+  $('#hMeasField').hidden = !ms; $('#hQtyField').hidden = !ms || hMeas === 'no'; $('#hUnitF').hidden = hMeas === 'min'; $('#hWholeField').hidden = !ms || hMeas === 'no';
+  $('#hMeas').innerHTML = [['no', 'Solo si lo hago'], ['cant', 'Una cantidad'], ['min', 'Minutos']].map(([k, l]) => `<button type="button" class="chip" data-meas="${k}" aria-pressed="${hMeas === k}">${l}</button>`).join('');
+  $('#hWhole').innerHTML = [['1', 'Lo apunto de una vez'], ['', 'Voy sumando hasta llegar']].map(([k, l]) => `<button type="button" class="chip" data-whole="${k}" aria-pressed="${!!k === hWhole}">${l}</button>`).join('');
+  $('#hQtyL').textContent = !hWhole ? (hMeas === 'min' ? 'Minutos en total' : 'Cuántos en total') : hMeas === 'min' ? 'Minutos que sueles hacer' : 'Cuántos sueles hacer'; $('#hQty').placeholder = hMeas === 'min' ? '15' : '20';
+  $('#hPastF').hidden = !ms || hMeas === 'no' || !old; $('#hPastT').textContent = `Ya lo has marcado ${old} ${old === 1 ? 'día' : 'días'}: contar esa cantidad también en ${old === 1 ? 'ese día' : 'esos días'}`;
   $('#hTimeField').hidden = $('#hTimeHint').hidden = hKind !== 'build' || !['daily', 'weekly', 'monthly'].includes(hFreq);
   const wk = hKind === 'build' && hFreq === 'weekly', mo = hKind === 'build' && hFreq === 'monthly';
   $('#hMDaysField').hidden = !mo;
@@ -1907,7 +1914,7 @@ function renderHabitChips() {
   if (wk && hWDays.length) $('#hTargetField').hidden = true;
   $('#hTimeHint').textContent = mo ? (hMDays.length ? 'Con hora, sale en Hoy y en la Agenda esos días del mes en su hueco.' : 'Elige los días del mes para que salga en Hoy y en la Agenda a esa hora.') : wk ? (hWDays.length ? 'Con hora, sale en Hoy y en la Agenda esos días en su hueco.' : 'Elige los días para que salga en Hoy y en la Agenda a esa hora.') : 'Con hora, sale en Hoy y en la Agenda en su hueco, y lo marcas desde ahí.';
   $('#hTimeText').textContent = $('#hTime').value || 'Sin hora'; $('#hTimeClear').hidden = !$('#hTime').value;
-  $('#hMinField').hidden = hKind !== 'build';
+  $('#hMinField').hidden = hKind !== 'build' || hMeas === 'min';
   ['hBed', 'hWakeWk', 'hWakeWe'].forEach(k => { $('#' + k + 'Text').textContent = $('#' + k).value || '—'; });
 }
 ['hBed', 'hWakeWk', 'hWakeWe', 'hTime'].forEach(k => $('#' + k).addEventListener('change', renderHabitChips));
@@ -1936,7 +1943,8 @@ function openHabit(id) {
   const h = id ? habits.find(x => x.id === id) : null;
   editingHabit = h ? h.id : null; hKind = h ? h.kind : 'build'; hFreq = h ? h.freq : 'daily';
   $('#hName').value = h ? h.name : ''; $('#hTarget').value = h ? h.target : 3; $('#hMin').value = h ? h.minutes : 10;
-  $('#hQty').value = h && h.qty > 1 ? h.qty : ''; $('#hUnit').value = h && h.unit ? h.unit : ''; $('#hTime').value = h?.time || '';
+  hMeas = h && counted(h) ? isMin(h) ? 'min' : 'cant' : 'no'; hWhole = !h || !counted(h) || !!h.whole;
+  $('#hQty').value = h && counted(h) ? h.qty : ''; $('#hUnit').value = h && counted(h) && !isMin(h) ? h.unit : ''; $('#hPast').checked = true; $('#hTime').value = h?.time || '';
   const sl = h && h.kind === 'sleep' ? h : SLEEP_DEFAULT;
   $('#hBed').value = sl.bed; $('#hWakeWk').value = sl.wakeWk; $('#hWakeWe').value = sl.wakeWe; $('#hHours').value = sl.hours; $('#hTol').value = sl.tol;
   hSteps = h && h.kind === 'routine' ? h.steps.map(s => ({ ...s })) : [];
@@ -1956,6 +1964,11 @@ function openHabit(id) {
   if (!h) setTimeout(() => $('#hName').focus(), 60);
 }
 $('#hKind').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { hKind = b.dataset.v; renderHabitChips(); } });
+$('#hMeas').addEventListener('click', e => { const b = e.target.closest('[data-meas]'); if (b) { hMeas = b.dataset.meas; renderHabitChips(); if (hMeas !== 'no') $('#hQty').focus(); } });
+$('#hWhole').addEventListener('click', e => { const b = e.target.closest('[data-whole]'); if (b) { hWhole = !!b.dataset.whole; renderHabitChips(); } });
+// Días ya marcados que no tienen cantidad
+const pastDays = h => Object.keys(h.log || {}).filter(d => h.log[d] === 1 && !(h.counts?.[d] >= 0));
+const fillPast = h => { pastDays(h).forEach(d => { (h.counts ||= {})[d] = h.qty; }); };
 $('#hFreq').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { hFreq = b.dataset.v; renderHabitChips(); } });
 $('#hSuggest').addEventListener('click', e => {
   const b = e.target.closest('[data-i]'); if (!b) return;
@@ -1964,7 +1977,9 @@ $('#hSuggest').addEventListener('click', e => {
 $('#habitSheet').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#hName').value.trim(); if (!name) { $('#hName').focus(); return; }
-  const data = { name, kind: hKind, freq: hFreq, target: Number($('#hTarget').value) || (hFreq === 'weekly' ? 3 : 1), minutes: Number($('#hMin').value) || 10, qty: Number($('#hQty').value) || 0, unit: $('#hUnit').value.trim(), time: $('#hTime').value, days: hKind === 'build' && hFreq === 'weekly' ? hWDays : [], mdays: hKind === 'build' && hFreq === 'monthly' ? hMDays : [] };
+  const data = { name, kind: hKind, freq: hFreq, target: Number($('#hTarget').value) || (hFreq === 'weekly' ? 3 : 1), minutes: Number($('#hMin').value) || 10, qty: hKind === 'build' && hMeas !== 'no' ? Math.round(Number($('#hQty').value)) || 0 : 0, unit: hMeas === 'min' ? 'min' : $('#hUnit').value.trim(), whole: hWhole, time: $('#hTime').value, days: hKind === 'build' && hFreq === 'weekly' ? hWDays : [], mdays: hKind === 'build' && hFreq === 'monthly' ? hMDays : [] };
+  if (hKind === 'build' && hMeas !== 'no' && data.qty < 1) { $('#hQty').focus(); return; }
+  if (data.unit === 'min' && data.qty) data.minutes = Math.min(240, data.qty);
   if (hKind === 'routine') {
     const steps = hSteps.filter(s => s.text.trim() && s.time).map(s => ({ ...s, text: s.text.trim() }));
     if (!steps.length) { $('#hStepAdd').focus(); return; }
@@ -1972,7 +1987,7 @@ $('#habitSheet').addEventListener('submit', e => {
   }
   if (hKind === 'sleep') Object.assign(data, { bed: $('#hBed').value, wakeWk: $('#hWakeWk').value, wakeWe: $('#hWakeWe').value, hours: Number($('#hHours').value), tol: Number($('#hTol').value) });
   let h = editingHabit ? habits.find(x => x.id === editingHabit) : null;
-  if (h) { const c = cleanHabit({ ...h, ...data }); if (!(c.qty > 1)) { delete h.qty; delete h.unit; delete h.counts; } if (!c.time) delete h.time; if (h.kind === 'build' && !c.days) delete h.days; if (!c.mdays) delete h.mdays; Object.assign(h, c); }
+  if (h) { const c = cleanHabit({ ...h, ...data }); if (!(c.qty >= 1)) { delete h.qty; delete h.unit; delete h.counts; } if (!c.whole) delete h.whole; if (!c.time) delete h.time; if (h.kind === 'build' && !c.days) delete h.days; if (!c.mdays) delete h.mdays; Object.assign(h, c); if (counted(h) && $('#hPast').checked) fillPast(h); }
   else { h = { id: 'h' + uid(), ...cleanHabit({ ...data, order: Date.now() }) }; habits.push(h); }
   store.putHabit(h).catch(writeFailed); closeSheets(); render();
 });
@@ -3242,7 +3257,7 @@ function hoyHTML() {
   // Los que tienen hora ya salen arriba, en su hueco. Si son muchos, solo los que faltan
   let hs = due.filter(h => !habitAt(h, todayISO())); if (hs.length > 6) hs = hs.filter(h => !habitDoneToday(h));
   const habs = due.length ? `<h2 class="group"><span>Hábitos</span><button class="btn small" data-act="gohabits">${nOk} de ${due.length} ›</button></h2>${hs.length ? `<div class="hoyhabs">${hs.map(h => { const ok = habitDoneToday(h);
-    return `<button type="button" class="hh1${ok ? ' on' : ''}" ${h.qty > 1 && !ok ? `data-act="hcount" data-d="1"` : 'data-act="hok"'} data-id="${h.id}" aria-pressed="${ok}" aria-label="${ok ? 'Hecho' : 'Marcar'}: ${esc(h.name)}"><span class="ck${ok ? ' on' : ''}" style="--c:var(--k-verde)">${TICK('var(--surface)')}</span><span>${esc(h.name)}${h.qty > 1 ? ` ${countOf(h)}/${h.qty}` : ''}</span></button>`; }).join('')}</div>` : ''}` : '';
+    return `<button type="button" class="hh1${ok ? ' on' : ''}" data-act="hok" data-id="${h.id}" aria-pressed="${ok}" aria-label="${ok ? 'Hecho' : 'Marcar'}: ${esc(h.name)}"><span class="ck${ok ? ' on' : ''}" style="--c:var(--k-verde)">${TICK('var(--surface)')}</span><span>${esc(h.name)}${!counted(h) ? '' : h.whole ? (countOf(h) ? ` · ${esc(amtTxt(h, countOf(h)))}` : '') : ` ${countOf(h)}/${h.qty}`}</span></button>`; }).join('')}</div>` : ''}` : '';
   const side = loose + habs, foot = acts && !loose ? `<div class="hoymore end">${acts}</div>` : '';
   if (wide && items.length) return html + `<div class="hoygrid"><div class="hoymain">${line}${foot}</div>${side ? `<div class="hoyside">${side}</div>` : ''}</div>`;
   return html + `<div class="hoygrid"><div class="hoymain">${line}${foot}${empty}${side}</div></div>`;
@@ -4488,22 +4503,33 @@ function countdownHTML() {
 }
 
 // ---------- Hábitos que se cuentan (8 vasos de agua, 10.000 pasos…) ----------
+const counted = h => h.kind === 'build' && h.qty >= 1;
+const isMin = h => /^min(utos?)?$/i.test(h.unit || '');
+// "20 flexiones", "15 min", "3 de 8 vasos"
+const amtTxt = (h, n) => isMin(h) ? fmtDur(n) : `${miles(n)}${h.unit ? ' ' + h.unit : ''}`;
 const countOf = (h, d = todayISO()) => Number(h.counts?.[d]) || 0;
 function setCount(id, n) {
   const h = habits.find(x => x.id === id); if (!h) return;
   const d = todayISO(), prev = countOf(h, d); n = Math.max(0, Math.min(1e6, Math.round(n)));
   if (n === prev) return;
   h.counts = { ...(h.counts || {}), [d]: n };
-  const was = h.log[d] === 1, now = n >= h.qty;
-  if (now && !was) { h.log[d] = 1; navigator.vibrate?.(10); showToast(`🎉 ${h.name}: ${n} ${h.unit || ''}`); }
+  const was = h.log[d] === 1, now = h.whole ? n > 0 : n >= h.qty;
+  if (now && !was) { h.log[d] = 1; navigator.vibrate?.(10); showToast(`Hecho: ${h.name} · ${amtTxt(h, n)}`, () => setCount(id, prev)); }
   else if (!now && was) { delete h.log[d]; }
   store.setHabitCount(h, d, n, now ? 1 : null).catch(writeFailed);
   render();
 }
+const cStep = h => h.qty >= 1000 ? Math.round(h.qty / 10) : h.whole && isMin(h) ? 5 : 1;
+// El círculo: de un toque apunta lo normal (o suma uno); si ya estaba, lo quita
+function tapHabit(id) {
+  const h = habits.find(x => x.id === id); if (!h) return;
+  if (!counted(h)) return setHabit(id, 1);
+  setCount(id, h.log[todayISO()] === 1 ? 0 : h.whole ? h.qty : countOf(h) + cStep(h));
+}
 function countHTML(h) {
-  const n = countOf(h), pct = Math.min(100, n / h.qty * 100), step = h.qty >= 1000 ? Math.round(h.qty / 10) : 1;
+  const n = countOf(h), pct = Math.min(100, n / h.qty * 100), step = cStep(h);
   return `<div class="hcount"><button class="hcb" data-act="hcount" data-id="${h.id}" data-d="-${step}" aria-label="Quitar ${step}">−</button>
-    <label class="hcv"><input type="number" inputmode="numeric" min="0" value="${n}" data-hcount="${h.id}" aria-label="Cuántos llevas hoy"><small>/ ${h.qty.toLocaleString('es-ES')}${h.unit ? ' ' + esc(h.unit) : ''}</small></label>
+    <label class="hcv"><input type="number" inputmode="numeric" min="0" value="${n}" data-hcount="${h.id}" aria-label="Cuántos llevas hoy"><small>${h.whole ? '' : `/ ${h.qty.toLocaleString('es-ES')} `}${esc(h.unit || '')}</small></label>
     <button class="hcb plus" data-act="hcount" data-id="${h.id}" data-d="${step}" aria-label="Añadir ${step}">+${step === 1 ? '' : step.toLocaleString('es-ES')}</button>
     <span class="hcbar"><i style="width:${pct}%"></i></span></div>`;
 }
@@ -4567,22 +4593,50 @@ $('#mgDel').addEventListener('click', () => {
 });
 
 // ---------- Tu año en números (al estilo del resumen del año de las apps de música) ----------
-let wrapY = null, wrapId = null, wrapKind = 'veces', wrapMode = 'total', wrapPer = 'semana', wrapDel = false;
+let wrapY = null, wrapId = null, wrapSrc = '', wrapKind = 'veces', wrapMode = 'total', wrapPer = 'semana', wrapDel = false;
 const thisYear = () => Number(todayISO().slice(0, 4));
 // En enero se abre por el año que acaba de terminar
 const wrapYear = () => wrapY || (todayISO().slice(5, 7) === '01' ? thisYear() - 1 : thisYear());
 const wrapDays = y => y === thisYear() ? Math.max(1, Math.round((parseISO(todayISO()) - parseISO(`${y}-01-01`)) / 864e5) + 1) : daysOfYear(y);
-const wrapRows = y => wraps.filter(w => w.y[y]).sort((a, b) => a.order - b.order);
+// Lo estudiado cada día (temporizador y tareas de Estudio)
+function studyDays(y) {
+  const sc = studyCat(), m = {}; if (!sc) return m;
+  tasks.forEach(t => { if (children(t.id).length) return; const r = t.parentId ? tasks.find(p => p.id === t.parentId) || t : t; if (r.cat !== sc.id) return;
+    const f = Object.entries(t.focusLog || {}).filter(([d]) => d.startsWith(y)); if (f.length) f.forEach(([d, v]) => { m[d] = (m[d] || 0) + v; }); else { const n = spentOn(t, y); if (n) m[doneDay(t)] = (m[doneDay(t)] || 0) + n; } });
+  return m;
+}
+const isStudyHab = h => /^estudi(ar|o)$/.test(fold(h.name || '').trim());
+const sumOf = o => Object.values(o).reduce((a, b) => a + b, 0);
+// Cuánto suma un hábito en un año: sus cantidades, sus minutos o los días que lo has hecho
+function habitYear(h, y) {
+  const inY = ([d]) => d.startsWith(y);
+  if (!counted(h)) return { kind: 'veces', unit: '', n: Object.entries(h.log || {}).filter(e => inY(e) && e[1] === 1).length };
+  const c = Object.fromEntries(Object.entries(h.counts || {}).filter(inY));
+  // Si además usas el temporizador para estudiar, de cada día vale lo que más
+  if (isMin(h) && isStudyHab(h)) Object.entries(studyDays(y)).forEach(([d, v]) => { c[d] = Math.max(c[d] || 0, v); });
+  return { kind: isMin(h) ? 'tiempo' : 'veces', unit: isMin(h) ? '' : h.unit, n: sumOf(c) };
+}
+// Todo lo de un año: lo que se suma solo (hábitos y estudio, más lo que añadas de antes) y lo apuntado a mano
+function wrapRows(year, all) {
+  const y = String(year), out = [], used = new Set();
+  const auto = (src, title, a, order) => { const w = wraps.find(x => x.src === src), extra = w && w.kind === a.kind ? w.y[y] || 0 : 0; if (w) used.add(w.id); if ((a.n + extra > 0 && !w?.off) || all) out.push({ id: src, src, w, title, kind: a.kind, unit: a.unit, auto: a.n, n: a.n + extra, order }); };
+  const hs = habits.filter(h => h.kind === 'build').sort((a, b) => a.order - b.order);
+  hs.forEach((h, i) => auto('h:' + h.id, h.name, habitYear(h, y), i));
+  if (studyCat() && !hs.some(h => isStudyHab(h) && counted(h) && isMin(h))) auto('c:estudio', 'Estudiar', { kind: 'tiempo', unit: '', n: sumOf(studyDays(y)) }, 900);
+  wraps.forEach(w => { if (!used.has(w.id) && (w.y[y] || all)) out.push({ id: w.id, w, title: w.title, kind: w.kind, unit: w.unit, auto: 0, n: w.y[y] || 0, order: 1000 + w.order }); });
+  return out.sort((a, b) => a.order - b.order);
+}
 const wrapUnit = (w, n) => w.kind === 'tiempo' ? '' : w.unit || (n === 1 ? 'vez' : 'veces');
 // "Flexiones: 3.650 flexiones" sobra: si se llama igual, solo el número
 const wrapUnit1 = (w, n) => w.unit && fold(w.unit) === fold(w.title) ? '' : wrapUnit(w, n);
 function wrapHTML() {
-  const y = wrapYear(), rows = wrapRows(y), other = wraps.filter(w => !w.y[y]).sort((a, b) => a.order - b.order), show = rows.length || wrapAuto(y).length;
+  const y = wrapYear(), rows = wrapRows(y), other = wraps.filter(w => w.off || (!w.y[y] && !rows.some(r => r.w === w) && !w.src)).sort((a, b) => a.order - b.order), miss = starterList().length, show = rows.length || wrapAuto(y).length;
   return `<section class="summary"><div class="rato-head"><h2>Tu año en números</h2><span class="wyear"><button type="button" class="pyear" data-act="wrapyear" data-d="-1" aria-label="Año anterior">‹</button>${y}<button type="button" class="pyear" data-act="wrapyear" data-d="1" aria-label="Año siguiente"${y >= thisYear() ? ' disabled' : ''}>›</button></span></div>
     ${show ? `<button class="wplay" data-act="wrapplay"><span><b>Mi ${y}</b><small>Verlo a pantalla completa</small></span><span class="wgo" aria-hidden="true">›</span></button>` : ''}
-    ${rows.map(w => `<div class="wrow"><button class="wname" data-act="wrapedit" data-id="${w.id}" aria-label="Editar ${esc(w.title)}"><span>${esc(w.title)}</span><b>${yearBig(w.kind, w.y[y])}${wrapUnit1(w, w.y[y]) ? ` <small>${esc(wrapUnit1(w, w.y[y]))}</small>` : ''}</b></button><button class="iconbtn" data-act="wrapadd" data-id="${w.id}" aria-label="Sumar a ${esc(w.title)}">${icon('plus')}</button></div>`).join('')
-      || `<p class="hint">Apunta cosas de ${y} que te haga gracia contar: las flexiones que has hecho, el tiempo que has pasado la aspiradora…</p>`}
-    ${other.length ? `<div class="chips wrap wother">${other.map(w => `<button class="chip" data-act="wrapedit" data-id="${w.id}">+ ${esc(w.title)}</button>`).join('')}</div>` : ''}
+    ${rows.map(w => `<div class="wrow"><button class="wname" data-act="wrapedit" data-id="${w.id}" aria-label="Editar ${esc(w.title)}"><span>${esc(w.title)}</span><b>${yearBig(w.kind, w.n)}${wrapUnit1(w, w.n) ? ` <small>${esc(wrapUnit1(w, w.n))}</small>` : ''}</b></button>${w.src || w.w?.src ? '<span class="wauto" aria-hidden="true"></span>' : `<button class="iconbtn" data-act="wrapadd" data-id="${w.id}" aria-label="Sumar a ${esc(w.title)}">${icon('plus')}</button>`}</div>`).join('')
+      || `<p class="hint">Aquí se suma solo lo que marcas en Hábitos: duchas, flexiones, minutos de aspiradora…</p>`}
+    ${miss ? `<button class="wstart" data-act="wrapstart"><span><b>Preparar lo que quiero contar</b><small>Ducha, aspiradora, estudiar, flexiones…</small></span>${icon('plus')}</button>` : ''}
+    ${other.length ? `<div class="chips wrap wother">${other.map(w => `<button class="chip" data-act="${w.off ? 'wrapshow' : 'wrapedit'}" data-id="${w.id}">+ ${esc(w.title)}</button>`).join('')}</div>` : ''}
     <button class="hnew" data-act="wrapnew">${icon('plus')} Añadir algo de ${y}</button></section>`;
 }
 // Lo que la app ya sabe de ese año, sin que apuntes nada
@@ -4595,10 +4649,10 @@ function wrapAuto(year) {
   if (done) out.push({ id: 'tareas', title: 'Tareas hechas', big: miles(done), unit: done === 1 ? 'tarea' : 'tareas', fact: yearFact('veces', done, '', wrapDays(year)), sq: yearSquares('veces', done) });
   const by = {}; leaf.forEach(t => { const m = spentOn(t, y); if (m) { const r = t.parentId ? tasks.find(p => p.id === t.parentId) || t : t; by[r.cat || ''] = (by[r.cat || ''] || 0) + m; } });
   const top = Object.entries(by).filter(([c]) => c).sort((a, b) => b[1] - a[1])[0];
-  if (top && top[1] >= 60) out.push({ id: 'tiempo', title: `Lo que más tiempo te ha llevado: ${catOf(top[0]).name}`, big: yearBig('tiempo', top[1]), unit: '', fact: yearFact('tiempo', top[1]), sq: yearSquares('tiempo', top[1]) });
-  const hab = habits.filter(h => h.kind === 'build' || h.kind === 'quit').map(h => [h.name, Object.entries(h.log || {}).filter(([d, v]) => v === 1 && d.startsWith(y)).length]).sort((a, b) => b[1] - a[1])[0];
-  if (hab && hab[1] >= 5) out.push({ id: 'habito', title: `Tu hábito del año: ${hab[0]}`, big: miles(hab[1]), unit: 'días', fact: '', sq: yearSquares('veces', hab[1]) });
-  [['books', 'Libros leídos', 'libro', 'libros'], ['movies', 'Películas vistas', 'película', 'películas']].forEach(([k, title, one, many]) => { const l = shelf[k].items.filter(b => b.status === 'read' && (b.finished || '').startsWith(y)); if (l.length) out.push({ id: k, title, big: String(l.length), unit: l.length === 1 ? one : many, fact: l.slice(0, 3).map(b => b.title).join(', ') + (l.length > 3 ? '…' : ''), sq: yearSquares('veces', l.length) }); });
+  if (top && top[1] >= 60 && top[0] !== studyCat()?.id) out.push({ id: 'tiempo', title: `Lo que más tiempo te ha llevado: ${catOf(top[0]).name}`, big: yearBig('tiempo', top[1]), unit: '', fact: yearFact('tiempo', top[1]), sq: yearSquares('tiempo', top[1]) });
+  const hab = habits.filter(h => h.kind === 'quit').map(h => [h.name, Object.entries(h.log || {}).filter(([d, v]) => v === 1 && d.startsWith(y)).length]).sort((a, b) => b[1] - a[1])[0];
+  if (hab && hab[1] >= 5) out.push({ id: 'habito', title: `Sin caer: ${hab[0]}`, big: miles(hab[1]), unit: 'días', fact: '', sq: yearSquares('veces', hab[1]) });
+  [['books', 'Libros leídos', 'libro', 'libros'], ['movies', 'Películas vistas', 'película', 'películas']].forEach(([k, title, one, many]) => { const l = shelf[k].items.filter(b => b.status === 'read' && (b.finished || '').startsWith(y)); if (l.length) out.push({ id: k, title, big: String(l.length), unit: l.length === 1 ? one : many, fact: (k === 'books' && l.some(b => b.pages) ? `${miles(l.reduce((s, b) => s + (b.pages || 0), 0))} páginas. ` : '') + l.slice(0, 3).map(b => b.title).join(', ') + (l.length > 3 ? '…' : ''), sq: yearSquares('veces', l.length) }); });
   return out;
 }
 // Si algo con ese nombre ya está en tus tareas o hábitos, se puede usar lo que salga de ahí
@@ -4606,59 +4660,86 @@ function wrapFound(name, y) {
   const stem = s => fold(s).split(/[^a-z0-9ñ]+/).filter(w => w.length > 3 && !/^(para|pasar|hacer|limpiar|poner|este|esta|todo|toda|veces|tiempo|horas)$/.test(w)).map(w => w.replace(/(es|s)$/, '')), ws = stem(name); if (!ws.length) return null;
   const hit = s => { const l = stem(s); return ws.every(w => l.some(x => x === w)); }, ys = String(y);
   const ts = tasks.filter(t => t.done && doneDay(t).startsWith(ys) && hit(t.title)), hd = habits.filter(h => hit(h.name || '')).reduce((s, h) => s + Object.entries(h.log || {}).filter(([d, v]) => v === 1 && d.startsWith(ys)).length, 0);
+  const hb = habits.find(h => h.kind === 'build' && hit(h.name || '')); if (hb) return { hab: hb };
   const veces = ts.length + hd, min = ts.reduce((s, t) => s + spentOn(t, ys), 0);
   return veces ? { veces, min } : null;
 }
 function openWrapSheet(id, mode) {
-  const w = id ? wraps.find(x => x.id === id) : null, y = wrapYear(), cur = w?.y[y] || 0;
-  wrapId = w ? w.id : null; wrapKind = w ? w.kind : 'veces'; wrapMode = mode || 'total'; wrapPer = 'semana'; wrapDel = false;
+  const y = wrapYear(), it = id ? wrapRows(y, true).find(r => r.id === id) : null, w = it?.src ? it : it?.w || null, cur = it ? it.n - it.auto : 0;
+  wrapSrc = it?.src || ''; wrapId = it?.w?.id || null; wrapKind = w ? w.kind : 'veces'; wrapMode = mode || 'total'; wrapPer = 'semana'; wrapDel = false;
   $('#wpTitle').textContent = w ? w.title : `Algo de ${y}`; $('#wpName').value = w ? w.title : ''; $('#wpUnit').value = w ? w.unit : '';
   $('#wpN').value = cur && wrapKind === 'veces' && wrapMode !== 'suma' ? cur : ''; $('#wpH').value = cur && wrapKind === 'tiempo' && wrapMode !== 'suma' ? Math.floor(cur / 60) || '' : ''; $('#wpM').value = cur && wrapKind === 'tiempo' && wrapMode !== 'suma' ? Math.round(cur % 60) || '' : '';
   $('#wpEach').value = ''; $('#wpTimes').value = ''; $('#wpMonths').value = y === thisYear() ? Number(todayISO().slice(5, 7)) : 12;
-  $('#wpDel').hidden = !w; $('#wpDel').textContent = 'Borrar'; $('#wpMsg').hidden = true;
+  $('#wpDel').hidden = !w; $('#wpDel').textContent = wrapSrc ? 'No enseñarlo en mi año' : 'Borrar'; $('#wpMsg').hidden = true;
   renderWrapForm(); openSheet('#wrapSheet');
-  setTimeout(() => (w ? wrapKind === 'tiempo' ? $('#wpH') : $('#wpN') : $('#wpName')).focus(), 60);
+  if (!wrapSrc) setTimeout(() => (w ? wrapKind === 'tiempo' ? $('#wpH') : $('#wpN') : $('#wpName')).focus(), 60);
 }
 const wpVal = id => Math.max(0, Number(String($(id).value).replace(',', '.')) || 0);
 const wrapAmount = () => wrapMode === 'calc' ? yearTotal(wrapKind === 'tiempo' ? wpVal('#wpEach') : wpVal('#wpEach') || 1, wpVal('#wpTimes'), wrapPer, wpVal('#wpMonths') || 1) : wrapKind === 'tiempo' ? wpVal('#wpH') * 60 + wpVal('#wpM') : wpVal('#wpN');
 function renderWrapForm() {
   const y = wrapYear(), w = wraps.find(x => x.id === wrapId), cur = w && w.kind === wrapKind ? w.y[y] || 0 : 0, time = wrapKind === 'tiempo', calc = wrapMode === 'calc', chip = (k, v, l, on) => `<button type="button" class="chip" aria-pressed="${on}" data-${k}="${v}">${l}</button>`;
-  if (!cur && wrapMode === 'suma') wrapMode = 'total';
+  if ((!cur || wrapSrc) && wrapMode === 'suma') wrapMode = 'total';
+  const src = wrapSrc ? wrapRows(y, true).find(r => r.id === wrapSrc) : null;
+  $('#wpName').hidden = $('#wpKindsF').hidden = !!src; $('#wpSrc').hidden = !src;
+  if (src) $('#wpSrc').innerHTML = `<b>${src.auto ? `${esc(yearBig(src.kind, src.auto))}${wrapUnit(src, src.auto) ? ' ' + esc(wrapUnit(src, src.auto)) : ''}` : 'Todavía nada'}</b><span>${wrapSrc === 'c:estudio' ? 'Se suma solo con el temporizador y las tareas de Estudio.' : 'Se suma solo cada vez que marcas el hábito.'} Si hiciste más antes de empezar a apuntarlo, añádelo aquí.</span>`;
   $('#wpKinds').innerHTML = chip('wk', 'veces', 'En veces', !time) + chip('wk', 'tiempo', 'En tiempo', time);
-  $('#wpModes').innerHTML = (cur ? chip('wm', 'suma', 'Sumar', wrapMode === 'suma') : '') + chip('wm', 'total', `El total de ${y}`, wrapMode === 'total') + chip('wm', 'calc', 'Calcularlo', calc);
+  $('#wpModes').innerHTML = (cur && !src ? chip('wm', 'suma', 'Sumar', wrapMode === 'suma') : '') + chip('wm', 'total', src ? 'Lo de antes' : `El total de ${y}`, wrapMode === 'total') + chip('wm', 'calc', 'Calcularlo', calc);
   $('#wpPers').innerHTML = [['dia', 'al día'], ['semana', 'a la semana'], ['mes', 'al mes'], ['total', 'en total']].map(([k, l]) => chip('wp', k, l, wrapPer === k)).join('');
-  $('#wpUnitF').hidden = time; $('#wpNF').hidden = calc || time; $('#wpTF').hidden = calc || !time; $('#wpCalc').hidden = !calc; $('#wpMonthsF').hidden = wrapPer === 'total';
+  $('#wpUnitF').hidden = time || !!src; $('#wpNF').hidden = calc || time; $('#wpTF').hidden = calc || !time; $('#wpCalc').hidden = !calc; $('#wpMonthsF').hidden = wrapPer === 'total';
   $('#wpEachL').textContent = time ? 'Minutos cada vez' : 'Cuántas cada vez'; $('#wpEach').placeholder = time ? '20' : '15';
   const n = wrapAmount(), sum = wrapMode === 'suma' ? cur + n : n, unit = time ? '' : ' ' + ($('#wpUnit').value.trim() || 'veces');
   $('#wpOut').textContent = calc ? (n ? `En ${y}, más o menos ${yearBig(wrapKind, n)}${unit}` : '') : wrapMode === 'suma' ? `Llevas ${yearBig(wrapKind, cur)}${unit}${n ? ` y pasarás a ${yearBig(wrapKind, sum)}` : ''}` : '';
-  const f = wrapFound($('#wpName').value, y), v = f && (time ? f.min : f.veces);
+  const f0 = src ? null : wrapFound($('#wpName').value, y), f = f0?.hab ? null : f0, v = f && (time ? f.min : f.veces);
   $('#wpFound').hidden = !v || (v === n && wrapMode === 'total'); if (v) { $('#wpFound').dataset.v = v; $('#wpFound').innerHTML = `<span>En tus tareas y hábitos de ${y} sale ${yearBig(wrapKind, v)}${time ? '' : v === 1 ? ' vez' : ' veces'}</span><b>Usarlo</b>`; }
+  if (f0?.hab) { $('#wpFound').hidden = false; $('#wpFound').dataset.v = ''; $('#wpFound').dataset.h = f0.hab.id; $('#wpFound').innerHTML = `<span>Ya tienes el hábito «${esc(f0.hab.name)}», que se suma solo</span><b>Unirlos</b>`; } else delete $('#wpFound').dataset.h;
 }
 $('#wrapSheet').addEventListener('input', () => { $('#wpMsg').hidden = true; renderWrapForm(); });
 $('#wrapSheet').addEventListener('click', e => {
   const b = e.target.closest('[data-wk], [data-wm], [data-wp]');
   if (b) { if (b.dataset.wk) wrapKind = b.dataset.wk; if (b.dataset.wm) { wrapMode = b.dataset.wm; if (wrapMode === 'suma') ['#wpN', '#wpH', '#wpM'].forEach(i => { $(i).value = ''; }); } if (b.dataset.wp) wrapPer = b.dataset.wp; renderWrapForm(); return; }
+  if (e.target.closest('#wpFound') && $('#wpFound').dataset.h) { const h = habits.find(x => x.id === $('#wpFound').dataset.h); if (h) { const k = counted(h) && isMin(h) ? 'tiempo' : 'veces'; wrapSrc = 'h:' + h.id; if (k !== wrapKind) ['#wpN', '#wpH', '#wpM'].forEach(i => { $(i).value = ''; }); wrapKind = k; $('#wpTitle').textContent = h.name; $('#wpName').value = h.name; renderWrapForm(); } return; }
   if (e.target.closest('#wpFound')) { const v = Number($('#wpFound').dataset.v); wrapMode = 'total'; if (wrapKind === 'tiempo') { $('#wpH').value = Math.floor(v / 60) || ''; $('#wpM').value = v % 60 || ''; } else $('#wpN').value = v; renderWrapForm(); }
 });
 $('#wrapSheet').addEventListener('submit', e => {
   e.preventDefault();
-  const title = cap($('#wpName').value.trim()), n = wrapAmount(), y = wrapYear(), old = wraps.find(x => x.id === wrapId);
+  const title = cap($('#wpName').value.trim()), n = wrapAmount(), y = wrapYear(), old = wraps.find(x => x.id === wrapId) || (wrapSrc && wraps.find(x => x.src === wrapSrc));
   if (!title) { $('#wpName').focus(); return; }
-  if (!n) { $('#wpMsg').textContent = 'Falta poner cuánto.'; $('#wpMsg').hidden = false; return; }
+  if (!n && !wrapSrc) { $('#wpMsg').textContent = 'Falta poner cuánto.'; $('#wpMsg').hidden = false; return; }
   const same = old && old.kind === wrapKind, base = wrapMode === 'suma' && same ? old.y[y] || 0 : 0;
   // Si cambia de veces a tiempo (o al revés), lo de otros años ya no vale
-  saveRow('wraps', { ...(old || { id: 'w' + uid(), order: Date.now() }), title, kind: wrapKind, unit: $('#wpUnit').value.trim(), y: { ...(same ? old.y : {}), [y]: base + n } });
-  closeSheets(); render(); showToast(`${title}: ${yearBig(wrapKind, base + n)} en ${y}`, old ? () => saveRow('wraps', old) : null);
+  saveRow('wraps', { ...(old || { id: 'w' + uid(), order: Date.now() }), title, kind: wrapKind, unit: $('#wpUnit').value.trim(), src: wrapSrc, off: false, y: { ...(same ? old.y : {}), [y]: base + n } });
+  closeSheets(); render(); if (!wrapSrc) showToast(`${title}: ${yearBig(wrapKind, base + n)} en ${y}`, old ? () => saveRow('wraps', old) : null);
 });
 $('#wpDel').addEventListener('click', () => {
+  if (wrapSrc) { const it = wrapRows(wrapYear(), true).find(r => r.id === wrapSrc), old = it?.w; closeSheets(); if (it) { saveRow('wraps', { ...(old || { id: 'w' + uid(), order: Date.now(), src: it.src, y: {} }), title: it.title, kind: it.kind, unit: it.unit, off: true }); showToast(`${it.title} ya no sale en tu año`); } render(); return; }
   if (!wrapDel) { wrapDel = true; $('#wpDel').textContent = 'Toca otra vez para borrarlo'; return; }
   const w = wraps.find(x => x.id === wrapId); closeSheets(); if (w) { dropRow('wraps', w.id); showToast(`Borrado: ${w.title}`, () => { saveRow('wraps', w); render(); }); } render();
 });
+// Lo que se pidió contar, listo para crear de una vez (si ya existe sin cantidad, se le añade)
+const STARTER = [['Ducha', /^duch/, 'daily', 0, ''], ['Pasar la aspiradora', /aspirador/, 'weekly', 15, 'min', 1], ['Estudiar', /^estudi(ar|o)$/, 'daily', 60, 'min'], ['Flexiones', /flexion/, 'weekly', 15, 'flexiones', 3], ['Sentadillas', /sentadilla/, 'weekly', 20, 'sentadillas', 3], ['Dominadas', /dominada/, 'weekly', 5, 'dominadas', 3], ['Leer', /^leer\b/, 'daily', 10, 'páginas']];
+const starterList = () => extra.prefs?.contarListo ? [] : STARTER.map(([name, re, freq, qty, unit, target]) => ({ name, freq, qty, unit, target, h: habits.find(h => h.kind === 'build' && re.test(fold(h.name).trim())) })).filter(s => !s.h || (s.qty && !counted(s.h)));
+function openStarter() {
+  $('#startBody').innerHTML = starterList().map((s, i) => `<div class="strow"><label class="chk"><input type="checkbox" data-st="${i}" checked><span>${esc(s.h ? s.h.name : s.name)}${s.h ? '<small>ya lo tienes, le pongo la cantidad</small>' : `<small>${s.freq === 'daily' ? 'todos los días' : s.target === 1 ? 'una vez a la semana' : `${s.target} veces a la semana`}</small>`}</span></label>${s.qty ? `<label class="stn"><input class="inp" type="number" inputmode="numeric" min="1" data-sn="${i}" value="${s.qty}" aria-label="Cuánto cada vez: ${esc(s.name)}"><span>${esc(s.unit)}</span></label>` : '<span class="stn"><span>veces</span></span>'}</div>`).join('');
+  openSheet('#startSheet');
+}
+$('#startSheet').addEventListener('submit', e => {
+  e.preventDefault(); let k = 0; const base = Date.now();
+  starterList().forEach((s, i) => {
+    if (!document.querySelector(`[data-st="${i}"]`)?.checked) return;
+    const qty = s.qty ? Math.max(1, Math.round(Number(document.querySelector(`[data-sn="${i}"]`).value)) || s.qty) : 0, m = qty ? { qty, unit: s.unit, whole: true, ...(s.unit === 'min' ? { minutes: Math.min(240, qty) } : {}) } : {};
+    if (s.h) { Object.assign(s.h, cleanHabit({ ...s.h, ...m })); fillPast(s.h); store.putHabit(s.h).catch(writeFailed); }
+    else { const h = { id: 'h' + uid(), ...cleanHabit({ name: s.name, kind: 'build', freq: s.freq, target: s.target, minutes: 10, order: base + i, ...m }) }; habits.push(h); store.putHabit(h).catch(writeFailed); }
+    k++;
+  });
+  startDone(); if (k) { view = 'habitos'; $('#scroller').scrollTop = 0; render(); showToast(k === 1 ? 'Listo: 1 hábito con su cuenta' : `Listo: ${k} hábitos con su cuenta`); }
+});
+function startDone() { extra.prefs = { ...extra.prefs, contarListo: true }; store.saveExtra('prefs').catch(writeFailed); closeSheets(); render(); }
+$('#startNo').addEventListener('click', startDone);
 // Las pantallas: una por cosa, con un número enorme y un cuadradito por cada tanto
 const WCOLS = [['#2747c9', '#ffffff'], ['#ffd23f', '#1b1e1c'], ['#b3261e', '#ffffff'], ['#bfe8c9', '#12351d'], ['#46377d', '#ffffff'], ['#ff9f6b', '#2b1206'], ['#14532d', '#ffffff'], ['#f5b8cf', '#3d0f22']];
 let wrapS = [], wrapI = 0, wrapBack = null;
 function wrapSlides(y) {
-  const mine = wrapRows(y).map(w => ({ id: w.id, title: w.title, big: yearBig(w.kind, w.y[y]), unit: wrapUnit1(w, w.y[y]), fact: yearFact(w.kind, w.y[y], w.unit, wrapDays(y)), sq: yearSquares(w.kind, w.y[y]), tu: wrapUnit(w) })), auto = wrapAuto(y);
+  const mine = wrapRows(y).map(w => ({ id: w.id, title: w.title, big: yearBig(w.kind, w.n), unit: wrapUnit1(w, w.n), fact: yearFact(w.kind, w.n, w.unit, wrapDays(y)), sq: yearSquares(w.kind, w.n), tu: wrapUnit(w, w.n) })), auto = wrapAuto(y);
   return [{ id: 'ini' }, ...auto.slice(0, 1), ...mine, ...auto.slice(1), { id: 'fin', list: [...mine, ...auto] }];
 }
 function openWrap() {
@@ -5405,7 +5486,7 @@ $('#list').addEventListener('click', e => {
   else if (act === 'mprev' || act === 'mnext') { monthOffset += act === 'mnext' ? 1 : -1; calSel = null; render(); }
   else if (act === 'calday') { calSel = el.dataset.d; calMode = 'dia'; syncMonth(); $('#scroller').scrollTop = 0; render(); }
   else if (act === 'someday') { const t = tasks.find(x => x.id === id); if (t) { const s = snapshot([t]); t.someday = true; t.date = ''; store.put(t).catch(writeFailed); showToast(`“${t.title}” → Algún día`, () => restore(s)); render(); } }
-  else if (act === 'hok') setHabit(id, 1);
+  else if (act === 'hok') tapHabit(id);
   else if (act === 'hbad') setHabit(id, -1);
   else if (act === 'hedit') openHabit(id);
   else if (act === 'hnew') openHabit(null);
@@ -5465,6 +5546,8 @@ $('#list').addEventListener('click', e => {
   else if (act === 'wrapedit') openWrapSheet(id);
   else if (act === 'wrapadd') openWrapSheet(id, 'suma');
   else if (act === 'wrapyear') { wrapY = wrapYear() + Number(el.dataset.d); const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
+  else if (act === 'wrapstart') openStarter();
+  else if (act === 'wrapshow') { const w = wraps.find(x => x.id === id); if (w) { saveRow('wraps', { ...w, off: false }); render(); } }
   else if (act === 'wrapplay') openWrap();
   else if (act === 'goalnew') openGoalSheet(null);
   else if (act === 'goaledit') openGoalSheet(id);

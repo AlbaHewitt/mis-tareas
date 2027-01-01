@@ -763,3 +763,32 @@ test('Tu año en números: se apunta por total o calculando, se suma, se ve a pa
   // En 2027 se empieza de cero con las mismas cosas
   await card.locator('[data-act="wrapyear"][data-d="1"]').click(); await expect(card.locator('.wrow')).toHaveCount(0); await expect(card.locator('.wother .chip')).toHaveText(['+ Flexiones', '+ Aspiradora']);
 });
+
+test('Hábitos con cuenta: se preparan de una vez, un toque apunta lo normal, se cambia la cantidad y el año se suma solo', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-02-10T12:00:00+01:00'));
+  await page.evaluate(() => { localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'L', name: 'Leer un rato', kind: 'build', freq: 'daily', log: { '2027-02-08': 1, '2027-02-09': 1 }, created: 1 }]));
+    localStorage.setItem('mis-tareas-wraps', JSON.stringify([{ id: 'm', title: 'Flexiones', kind: 'veces', unit: 'flexiones', order: 1, y: { 2027: 100 } }])); });
+  await page.reload(); await tab(page, 'hechas').click(); await page.locator('[data-act="wrapstart"]').click();
+  await expect(page.locator('.strow')).toHaveCount(7); await expect(page.locator('.strow', { hasText: 'Leer un rato' })).toContainText('ya lo tienes');
+  await page.locator('[data-sn="3"]').fill('20'); await page.locator('#startSheet [type=submit]').click();
+  const H = async n => page.evaluate(n => JSON.parse(localStorage.getItem('mis-tareas-habitos')).find(h => h.name === n), n), T = '2027-02-10';
+  await expect(page.locator('.hab')).toHaveCount(7); expect((await H('Leer un rato')).counts).toEqual({ '2027-02-08': 10, '2027-02-09': 10 }); // los días ya marcados cuentan
+  const row = n => page.locator('.hab', { hasText: n });
+  await row('Flexiones').locator('.hcheck').click(); expect((await H('Flexiones')).counts[T]).toBe(20);
+  await row('Flexiones').locator('.hamt').click(); await row('Flexiones').locator('.hcb.plus').click(); await expect(row('Flexiones').locator('.hamt')).toContainText('21 flexiones hoy');
+  await row('Ducha').locator('.hcheck').click(); await row('aspiradora').locator('.hcheck').click(); expect((await H('Pasar la aspiradora')).counts[T]).toBe(15);
+  await row('Dominadas').locator('.hcheck').click(); await row('Dominadas').locator('.hcheck').click(); expect((await H('Dominadas')).log[T]).toBeUndefined(); // otro toque lo quita
+  await tab(page, 'hoy').click(); await page.locator('.hh1', { hasText: 'Leer un rato' }).click(); await expect(page.locator('.hh1', { hasText: 'Leer un rato' })).toContainText('10 páginas');
+  // El año: solo, y lo que ya había a mano se une con su hábito
+  await tab(page, 'hechas').click(); const w = n => page.locator('.wrow', { hasText: n });
+  await expect(w('Ducha')).toContainText('1 vez'); await expect(w('aspiradora')).toContainText('15 min'); await expect(w('Leer un rato')).toContainText('30 páginas'); await expect(w('Flexiones')).toHaveCount(2);
+  await w('Flexiones').filter({ hasText: '100' }).locator('.wname').click(); await page.locator('#wpFound').click(); await page.locator('#wrapSheet [type=submit]').click();
+  await expect(w('Flexiones')).toHaveCount(1); await expect(w('Flexiones')).toContainText('121');
+  await w('Ducha').locator('.wname').click(); await expect(page.locator('#wpSrc')).toContainText('1 vez'); await page.locator('#wpDel').click(); await expect(w('Ducha')).toHaveCount(0);
+  await page.locator('.wother .chip', { hasText: 'Ducha' }).click(); await expect(w('Ducha')).toHaveCount(1);
+  await expect(page.locator('[data-act="wrapstart"]')).toHaveCount(0);
+  // Poner cantidad a mano en un hábito
+  await tab(page, 'habitos').click(); await row('Ducha').locator('.hname').click(); await page.locator('[data-meas="min"]').click(); await page.locator('#hQty').fill('10'); await page.locator('#hSave').click();
+  expect(await H('Ducha')).toMatchObject({ qty: 10, unit: 'min', counts: { [T]: 10 } });
+  await page.reload(); await tab(page, 'habitos').click(); await expect(row('Ducha').locator('.hamt')).toContainText('10 min hoy');
+});

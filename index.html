@@ -1458,7 +1458,11 @@
   .wrow { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); } .wrow .iconbtn { margin-right: -10px; color: var(--muted); }
   .wname { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 54px; padding: 12px 0; border: 0; background: transparent; color: var(--text); font: 400 16px/1.3 var(--f-body); text-align: left; }
   .wname span { min-width: 0; overflow-wrap: anywhere; } .wname b { flex: none; max-width: 60%; font: 700 20px/1.1 var(--f-display); text-align: right; } .wname small { font: 400 14px var(--f-body); color: var(--muted); }
-  .wother { margin-top: 12px; }
+  .wother { margin-top: 12px; } .wauto { width: 34px; flex: none; }
+  .wstart { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: 16px; background: var(--accent-soft); color: var(--text); text-align: left; } .wstart b { display: block; font: 700 17px/1.25 var(--f-display); } .wstart small { font-size: 14px; color: var(--muted); } .wstart .ic { color: var(--accent); }
+  .wsrc { margin: 0; display: grid; gap: 4px; color: var(--muted); font-size: 15px; line-height: 1.35; } .wsrc[hidden] { display: none; } .wsrc b { font: 700 30px/1.05 var(--f-display); color: var(--text); }
+  .strow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; border-bottom: 1px solid var(--border); } .strow .chk { flex: 1; min-width: 0; font-size: 16px; } .strow small { display: block; font-size: 13px; color: var(--muted); } .stn { display: flex; align-items: center; gap: 6px; flex: none; width: 148px; font-size: 14px; color: var(--muted); } .stn .inp { width: 62px; padding: 8px; text-align: center; }
+  .hamt { display: flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 4px 0 6px; color: var(--c); font: 700 14px var(--f-body); text-align: left; } .hamt .ic { width: 14px; height: 14px; }
   .wcalc { display: grid; gap: 12px; } .wcalc[hidden] { display: none; } .wout { margin: 0; font: 700 18px/1.3 var(--f-display); } .wout:empty { display: none; }
   .wfound { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--accent-soft); color: var(--text); font: 400 15px/1.3 var(--f-body); text-align: left; } .wfound b { color: var(--accent); } .wfound[hidden] { display: none; }
   .wview { position: fixed; inset: 0; z-index: 38; background: var(--wb); color: var(--wi); display: flex; flex-direction: column; padding: calc(var(--safe-t) + 12px) max(22px, var(--safe-r)) calc(var(--safe-b) + 22px) max(22px, var(--safe-l)); overflow: hidden; outline: 0; -webkit-user-select: none; user-select: none; }
@@ -1853,8 +1857,11 @@
     <div class="field" id="hMDaysField" hidden><span class="label">Qué días del mes (opcional)</span><div class="days" id="hMDays"></div></div>
     <div class="htime" id="hTimeField"><label class="pickbtn tbtn"><span class="label">A qué hora (opcional)</span><span id="hTimeText">Sin hora</span><input type="time" id="hTime" aria-label="Hora del hábito"></label><button type="button" class="btn ghost small" id="hTimeClear" hidden>Quitar la hora</button></div>
     <p class="hint" id="hTimeHint">Con hora, sale en Hoy y en la Agenda en su hueco, y lo marcas desde ahí.</p>
-    <div class="grid2" id="hQtyField"><label class="field"><span class="label">Cuántos al día</span><input class="inp" type="number" id="hQty" inputmode="numeric" min="2" max="1000000" placeholder="Opcional (p. ej. 8)"></label>
-      <label class="field"><span class="label">De qué</span><input class="inp" type="text" id="hUnit" maxlength="20" placeholder="p. ej. vasos" autocomplete="off"></label></div>
+    <div class="field" id="hMeasField"><span class="label">Qué apuntas cada vez</span><div class="chips wrap" id="hMeas"></div></div>
+    <div class="grid2" id="hQtyField" hidden><label class="field"><span class="label" id="hQtyL">Cuántos sueles hacer</span><input class="inp" type="number" id="hQty" inputmode="numeric" min="1" max="1000000"></label>
+      <label class="field" id="hUnitF"><span class="label">De qué</span><input class="inp" type="text" id="hUnit" maxlength="20" placeholder="flexiones, páginas, vasos…" autocomplete="off"></label></div>
+    <div class="field" id="hWholeField" hidden><span class="label">Al tocar el círculo</span><div class="chips wrap" id="hWhole"></div></div>
+    <label class="chk" id="hPastF" hidden><input type="checkbox" id="hPast" checked><span id="hPastT"></span></label>
     <div id="hMinField">
     <label class="field"><span class="label">Minutos que dura</span>
       <input class="inp" type="number" id="hMin" inputmode="numeric" min="1" max="240" value="10"></label>
@@ -1925,7 +1932,7 @@
         <li><b>Agenda:</b> Semana o Mes; toca un día para verlo entero. Toca un hueco para apuntar a esa hora o mantén pulsada una tarea para moverla.</li>
         <li><b>Listas:</b> Sin fecha, Con bandera, la Compra, Libros, Películas, Estudio, tus proyectos, tus listas y etiquetas. Con <b>Crear</b> haces un proyecto o una lista.</li>
         <li><b>Partes:</b> divide algo grande (un examen) en partes repartidas por días; las del mismo día salen juntas.</li>
-        <li><b>Hábitos:</b> para hacer (también contando: 8 vasos…), para dejar y rutinas con horario.</li>
+        <li><b>Hábitos:</b> para hacer, para dejar y rutinas con horario. Cada uno puede llevar su cuenta: 20 flexiones, 10 páginas, 15 minutos… Un toque apunta lo normal, y todo se suma solo en <b>Tu año en números</b>.</li>
         <li><b>Progreso:</b> tu año en números (apunta lo que quieras contar y míralo a pantalla completa), el año en cuadraditos, tiempo dedicado, tus semanas y metas del año.</li>
         <li><b>En ⋯:</b> avisos, personalizar (y “Qué se ve”), traer y llevar tus cosas, la papelera y la cuenta.</li>
       </ul>
@@ -2177,7 +2184,8 @@
   <div class="inner">
     <div class="sheet-head"><h3 id="wpTitle">Algo de este año</h3><button type="button" class="btn ghost" data-close>Cancelar</button></div>
     <input class="inp title" type="text" id="wpName" placeholder="p. ej. Flexiones, Pasar la aspiradora" maxlength="60" aria-label="Qué cuentas">
-    <div class="field"><span class="label">Cómo se cuenta</span><div class="chips wrap" id="wpKinds"></div></div>
+    <p class="wsrc" id="wpSrc" hidden></p>
+    <div class="field" id="wpKindsF"><span class="label">Cómo se cuenta</span><div class="chips wrap" id="wpKinds"></div></div>
     <button type="button" class="wfound" id="wpFound" hidden></button>
     <div class="field"><span class="label">Cuánto</span><div class="chips wrap" id="wpModes"></div></div>
     <label class="field" id="wpNF"><span class="label">Cuántas</span><input class="inp" type="number" id="wpN" inputmode="decimal" min="0" step="any" placeholder="3650"></label>
@@ -2194,6 +2202,17 @@
     <p class="hint" id="wpMsg" role="alert" style="color:var(--danger)" hidden></p>
     <button class="btn primary block" type="submit">Guardar</button>
     <button class="btn danger block" type="button" id="wpDel" hidden>Borrar</button>
+  </div>
+</form>
+<!-- Hoja: crear de una vez lo que quieres contar -->
+<form class="sheet" id="startSheet" autocomplete="off" novalidate hidden>
+  <div class="grab"></div>
+  <div class="inner">
+    <div class="sheet-head"><h3>Lo que quiero contar</h3><button type="button" class="btn ghost" data-close>Cancelar</button></div>
+    <p class="hint">Se crean como hábitos. Pon lo que sueles hacer cada vez: un toque apuntará eso, y si un día haces más o menos lo cambias.</p>
+    <div id="startBody"></div>
+    <button class="btn primary block" type="submit">Crear los marcados</button>
+    <button class="btn ghost block" type="button" id="startNo">No, gracias</button>
   </div>
 </form>
 <!-- Tu año a pantalla completa -->
