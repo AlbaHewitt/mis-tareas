@@ -145,7 +145,7 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 - **Copia de seguridad**: ⋯ → Guardar copia guarda todo (tareas, hábitos, categorías, plantillas, libros, películas, proyectos, compra, notas y metas; las fotos no). Si pasan 7 días sin copia, Hoy lo recuerda. En el iPhone se puede guardar en Archivos o en Google Drive desde el menú Compartir.
 - **Mis listas**: en Listas hay un bloque Proyectos y otro Mis listas (las inteligentes), cada uno con su botón de crear dentro. Una tarea se lleva a un proyecto con ⋯ → Mover a un proyecto. (Ya no hay etiquetas, ubicación, plantillas ni «Más opciones»; lo que tenían las tareas antiguas se conserva.)
 - **Rutinas**: se despliegan en Hoy y cada paso tiene sus botones. Pueden ser a una hora o a cualquier hora (entonces salen en Hoy, en Rutinas).
-- **Tu año en números**: botón en Hoy. Cada cosa (flexiones, aspiradora…) se suma escribiendo la cantidad que quieras, sin que sea un hábito; un hábito puede pasar a solo contarse.
+- **Tu año en números**: botón en Hoy. Cada cosa (flexiones, aspiradora…) se suma escribiendo la cantidad que quieras, sin que sea un hábito.
 - **Esta noche**: las tareas de hoy marcadas “Esta noche” salen aparte.
 - **Ánimo y energía**: cada día en Hábitos; en Progreso ves cómo cambia con el sueño, el entreno y lo que cumples.
 - **Google Calendar**: ⋯ → Google Calendar trae tus eventos (sin los de color Grafito) y lleva tus tareas con hora a un calendario “Mis Tareas”, con aviso.

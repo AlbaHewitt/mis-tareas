@@ -855,7 +855,7 @@ test('Rutinas en Hoy: se despliegan ahí mismo y cada paso se marca, se edita, s
   await page.locator('#list .ck[data-act="rall"]').click(); await expect.poll(async () => (await H()).log['2027-03-17']).toBe(1);
 });
 
-test('Tu año en números desde Hoy: se suma la cantidad que quiera sin ser hábito, se corrige, se edita y un hábito puede pasar a solo contarse', async ({ page }) => {
+test('Tu año en números desde Hoy: se suma la cantidad que quiera sin ser hábito, se corrige y se edita; lo de los hábitos también se suma ahí', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-01-01T12:00:00+01:00'));
   await page.evaluate(() => localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'S', name: 'Sentadillas', kind: 'build', freq: 'daily', qty: 20, unit: 'sentadillas', whole: true, log: { '2026-12-30': 1, '2027-01-01': 1 }, counts: { '2026-12-30': 30, '2027-01-01': 20 }, created: 1 }])));
   await page.reload(); await tab(page, 'hoy').click(); await page.locator('[data-act="yearopen"]').click();
@@ -871,11 +871,9 @@ test('Tu año en números desde Hoy: se suma la cantidad que quiera sin ser háb
   await expect(page.locator('#yearSheet')).toHaveClass(/show/); await add('rodillas', 9); expect((await W('Flexiones de rodillas')).y['2027']).toBe(26);
   // Uno nuevo, empezando de cero
   await page.locator('[data-y="new"]').click(); await page.locator('#wpName').fill('Cafés'); await page.locator('#wrapSheet [type=submit]').click(); await add('Cafés', 1); await expect(it('Cafés')).toContainText('1 vez');
-  // El hábito que solo se quería contar
+  // Lo que viene de un hábito
   await add('Sentadillas', 11); await expect(it('Sentadillas')).toContainText('hoy 31 sentadillas');
-  await it('Sentadillas').locator('.yfree').click(); await expect(it('Sentadillas').locator('.yfree')).toHaveCount(0); expect(await W('Sentadillas')).toMatchObject({ y: { 2026: 30, 2027: 31 }, log: { [D]: 31 } });
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-habitos')).length)).toBe(0);
-  await page.locator('#toastUndo').click(); await expect(it('Sentadillas').locator('.yfree')).toHaveCount(1); await expect(it('Sentadillas')).toContainText('31 sentadillas');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-habitos'))[0].counts['2027-01-01'])).toBe(31); await expect(page.locator('#yearSheet')).not.toContainText('solo contarlo');
   await page.locator('#yearSheet [data-close]').first().click(); await expect(page.locator('[data-act="yearopen"]')).toContainText('Hoy has sumado');
 });
 

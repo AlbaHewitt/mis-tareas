@@ -69,7 +69,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '63';
+document.documentElement.dataset.v = '64';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -4699,7 +4699,7 @@ function renderYear() {
   const d = todayISO(), y = thisYear(), rows = yearList(); $('#yearTitle').textContent = `Tu ${y} en números`;
   $('#yearBody').innerHTML = (rows.map(r => {
     const h = r.src?.startsWith('h:') ? habits.find(x => 'h:' + x.id === r.src) : null, lp = r.src?.startsWith('l:'), ask = yearAsk === r.id, ok = !!h && habitDoneToday(h), one = h && !counted(h), hoy = h ? (counted(h) ? countOf(h) : 0) : r.w?.log?.[d] || 0, amt = n => `${yearBig(r.kind, n)}${r.kind === 'tiempo' ? '' : ' ' + wrapUnit(r, n)}`;
-    return `<div class="yitem"><div class="yrow"><button type="button" class="yn" data-y="edit" data-id="${r.id}" aria-label="Editar ${esc(r.title)}">${esc(r.title)}<small><b>${esc(amt(r.n))}</b>${hoy ? ` · hoy ${esc(amt(hoy))}` : h && habitDoneToday(h) ? ' · hoy, hecho' : lp ? ' · se suma al hacer la tarea' : ''}</small></button>${lp ? '' : one ? `<span class="yck"><button type="button" class="ck${ok ? ' on' : ''}" style="--c:var(--k-verde)" data-y="one" data-id="${r.id}" aria-pressed="${ok}" aria-label="${ok ? 'Quitar lo de hoy' : 'Hecho hoy'}: ${esc(r.title)}">${TICK('var(--surface)')}</button></span>` : `<button type="button" class="yadd${ask ? ' open' : ''}" data-y="add" data-id="${r.id}" aria-expanded="${ask}" aria-label="${ask ? 'Cerrar' : 'Apuntar'}: ${esc(r.title)}">${icon(ask ? 'x' : 'plus')}</button>`}</div>${ask ? `<form class="yform" data-id="${r.id}" novalidate><input class="inp" type="number" inputmode="decimal" min="0" step="any" aria-label="${r.kind === 'tiempo' ? 'Minutos' : 'Cuántas'}" placeholder="${r.kind === 'tiempo' ? 'Minutos' : 'Cuántas'}">${hoy ? '<button type="submit" class="btn" value="-1">Restar</button>' : ''}<button type="submit" class="btn primary" value="1">Sumar</button></form>` : ''}${h ? `<button type="button" class="yfree" data-y="free" data-id="${r.id}">Quitarlo de hábitos y solo contarlo</button>` : ''}</div>`;
+    return `<div class="yitem"><div class="yrow"><button type="button" class="yn" data-y="edit" data-id="${r.id}" aria-label="Editar ${esc(r.title)}">${esc(r.title)}<small><b>${esc(amt(r.n))}</b>${hoy ? ` · hoy ${esc(amt(hoy))}` : h && habitDoneToday(h) ? ' · hoy, hecho' : lp ? ' · se suma al hacer la tarea' : ''}</small></button>${lp ? '' : one ? `<span class="yck"><button type="button" class="ck${ok ? ' on' : ''}" style="--c:var(--k-verde)" data-y="one" data-id="${r.id}" aria-pressed="${ok}" aria-label="${ok ? 'Quitar lo de hoy' : 'Hecho hoy'}: ${esc(r.title)}">${TICK('var(--surface)')}</button></span>` : `<button type="button" class="yadd${ask ? ' open' : ''}" data-y="add" data-id="${r.id}" aria-expanded="${ask}" aria-label="${ask ? 'Cerrar' : 'Apuntar'}: ${esc(r.title)}">${icon(ask ? 'x' : 'plus')}</button>`}</div>${ask ? `<form class="yform" data-id="${r.id}" novalidate><input class="inp" type="number" inputmode="decimal" min="0" step="any" aria-label="${r.kind === 'tiempo' ? 'Minutos' : 'Cuántas'}" placeholder="${r.kind === 'tiempo' ? 'Minutos' : 'Cuántas'}">${hoy ? '<button type="submit" class="btn" value="-1">Restar</button>' : ''}<button type="submit" class="btn primary" value="1">Sumar</button></form>` : ''}</div>`;
   }).join('') || '<p class="hint">Añade lo que quieras contar este año. Lo sumas aquí el día que lo hagas, sin que sea un hábito.</p>')
     + `<button type="button" class="hnew" data-y="new">${icon('plus')} Añadir algo que contar</button>${starterList().length ? '<button type="button" class="hnew" data-y="start">Elegir de una lista: ducha, aspiradora, flexiones…</button>' : ''}${rows.some(r => r.n) ? '<button type="button" class="hnew" data-y="play">Ver mi año a pantalla completa ›</button>' : ''}`;
 }
@@ -4715,21 +4715,10 @@ $('#yearBody').addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, i = f.querySelector('input'), v = Math.max(0, Number(String(i.value).replace(',', '.')) || 0); if (!v) { i.focus(); return; }
   const n = v * (e.submitter?.value === '-1' ? -1 : 1); yearAsk = null; yearAdd(f.dataset.id, n); render(); renderYear();
 });
-// Un hábito que solo se quería contar: pasa a la cuenta del año con todo lo que llevaba y sale de Hábitos
-function freeHabit(h) {
-  const w = wraps.find(x => x.src === 'h:' + h.id), ys = [...new Set([...Object.keys(h.log || {}), ...Object.keys(h.counts || {})].map(d => d.slice(0, 4)).concat(Object.keys(w?.y || {})))], a = habitYear(h, thisYear()), study = a.kind === 'tiempo' && isStudyHab(h) && !!studyCat(), d = todayISO();
-  const sw = study ? wraps.find(x => x.src === 'c:estudio') : null, y = { ...(sw?.y || {}) };
-  ys.forEach(k => { y[k] = (y[k] || 0) + Math.max(0, habitYear(h, k).n - (study ? sumOf(studyDays(k)) : 0)) + (w?.kind === a.kind ? w.y[k] || 0 : 0); });
-  const nw = { ...(w || { id: 'w' + uid(), order: Date.now() }), title: h.name, kind: a.kind, unit: a.unit, src: study ? 'c:estudio' : '', off: false, y, log: h.log?.[d] === 1 || countOf(h) ? { [d]: counted(h) ? countOf(h) : 1 } : {} };
-  if (sw && sw.id !== nw.id) dropRow('wraps', sw.id);
-  saveRow('wraps', nw); habits = habits.filter(x => x !== h); store.removeHabit(h.id).catch(writeFailed); render(); renderYear();
-  showToast(`${h.name} ya no es un hábito, solo se cuenta`, () => { habits.push(h); store.putHabit(h).catch(writeFailed); if (w) saveRow('wraps', w); else dropRow('wraps', nw.id); if (sw && sw.id !== nw.id) saveRow('wraps', sw); render(); if ($('#yearSheet').classList.contains('show')) renderYear(); });
-}
 $('#yearBody').addEventListener('click', e => {
   const b = e.target.closest('[data-y]'); if (!b) return; const k = b.dataset.y, id = b.dataset.id;
   if (k === 'add') { yearAsk = yearAsk === id ? null : id; renderYear(); $('#yearBody .yform input')?.focus(); }
   else if (k === 'one') { yearAdd(id, 1); render(); renderYear(); }
-  else if (k === 'free') { const h = habits.find(x => 'h:' + x.id === id); if (h) freeHabit(h); }
   else if (k === 'edit') openWrapSheet(id); else if (k === 'new') openWrapSheet(null); else if (k === 'start') openStarter();
   else if (k === 'play') { closeSheets(); openWrap(); }
 });
