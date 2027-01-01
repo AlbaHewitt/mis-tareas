@@ -73,7 +73,7 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 - **Hábitos**: para hacer (cada día o X veces por semana), para dejar, y rutina de sueño (hora de acostarse, de levantarse y horas dormidas), con rachas. Al añadir uno no se sugieren los que ya tienes.
 - **¿Qué tal hoy? y ¿Cómo has dormido?**: salen en Hoy hasta que los apuntas. En Progreso solo salen sus estadísticas: el ánimo en cuadraditos del año (más claro, mejor día) y el sueño con su media y un gráfico de líneas que se desliza hacia atrás (punto verde si llegaste a tu mínimo, rojo si no). El lápiz junto al título cambia lo de hoy.
 - **Por apartado**: en Progreso, el lápiz elige qué apartados ver.
-- **Ajustes**: Cuenta (nombre, correo y contraseña; Google Calendar y Siri), Avisos, Personalizar (apariencia, calendario y tiempo, categorías, Qué se ve y plantillas), Traer y llevar, la papelera y Ayuda.
+- **Ajustes**: Cuenta (nombre, correo y contraseña; Google Calendar y Siri), Avisos, Personalizar (apariencia, calendario y tiempo, categorías, y Qué se ve), Traer y llevar, la papelera y Ayuda.
 - **Libros**: los que quieres leer, el que estás leyendo con su página y su progreso, y los leídos (plegados) con su nota. Por defecto van por orden alfabético del título; se puede buscar y filtrar por autor, categoría y páginas, y ordenar por autor, páginas o los añadidos hace poco.
 - **Películas**: igual que Libros: quiero ver y vistas (plegadas) con su nota; se busca y filtra por dirección, categoría y año (por décadas).
 - **Partes**: en las listas y en Hoy, el título es la tarea grande y la parte sale en pequeño. La categoría se ve solo por su color.
@@ -141,10 +141,11 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 - **Concentración por asignatura**: en Progreso, minutos de temporizador por tarea grande, semana y mes.
 - **Apariencia**: ⋯ → Apariencia, modo claro/oscuro/automático y color principal.
 - **Importar rutinas**: ⋯ → Importar copia admite un archivo `{"habits": [...]}` (como `mis-tareas-rutinas.json`, que no se sube a GitHub).
-- **Plantillas**: al editar una tarea, “Guardar como plantilla” (con sus partes en días relativos); al crear una tarea, se elige arriba. Se gestionan en ⋯ → Plantillas.
 - **Estadísticas de sueño**: en Progreso, la media de lo que duermes (la de las noches que se ven en el gráfico) y el gráfico de cada noche.
 - **Copia de seguridad**: ⋯ → Guardar copia guarda todo (tareas, hábitos, categorías, plantillas, libros, películas, proyectos, compra, notas y metas; las fotos no). Si pasan 7 días sin copia, Hoy lo recuerda. En el iPhone se puede guardar en Archivos o en Google Drive desde el menú Compartir.
-- **Etiquetas y listas inteligentes**: escribe @etiqueta en el título o en el campo Etiquetas (salen las que ya usas para tocarlas); tocar una etiqueta busca todo lo que la lleva; las listas inteligentes se crean en Listas → Mis listas.
+- **Mis listas**: en Listas hay un bloque Proyectos y otro Mis listas (las inteligentes), cada uno con su botón de crear dentro. Una tarea se lleva a un proyecto con ⋯ → Mover a un proyecto. (Ya no hay etiquetas, ubicación, plantillas ni «Más opciones»; lo que tenían las tareas antiguas se conserva.)
+- **Rutinas**: se despliegan en Hoy y cada paso tiene sus botones. Pueden ser a una hora o a cualquier hora (entonces salen en Hoy, en Rutinas).
+- **Tu año en números**: botón en Hoy. Cada cosa (flexiones, aspiradora…) se suma escribiendo la cantidad que quieras, sin que sea un hábito; un hábito puede pasar a solo contarse.
 - **Esta noche**: las tareas de hoy marcadas “Esta noche” salen aparte.
 - **Ánimo y energía**: cada día en Hábitos; en Progreso ves cómo cambia con el sueño, el entreno y lo que cumples.
 - **Google Calendar**: ⋯ → Google Calendar trae tus eventos (sin los de color Grafito) y lleva tus tareas con hora a un calendario “Mis Tareas”, con aviso.

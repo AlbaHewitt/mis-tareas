@@ -244,13 +244,13 @@ test('importar un plan con partes: cada asignatura es una tarea y cada día una 
   expect(all.find(t => t.title === 'Examen 2 de Algorítmica')).toMatchObject({ kind: 'evento', time: '15:00', endTime: '17:00' });
 });
 
-test('el ⋯ de cada tarea: empezar (haciendo) y borrar; desde la ficha, la papelera junto a Hecha', async ({ page }) => {
+test('el ⋯ de cada tarea: mover, duplicar y borrar; concentrarse, a un toque; desde la ficha, la papelera junto a Hecha', async ({ page }) => {
   await addTask(page, 'hoy mejorar mi linkedin');
   await page.locator('.xrow [data-act="tmenu"]').first().click();
-  await expect(page.locator('#ctxBody')).toContainText('Empezar ahora');
-  await expect(page.locator('#ctxBody')).not.toContainText('Concentrarme');
-  await page.locator('#ctxBody [data-ctx="start"]').click();
-  await expect.poll(async () => (await saved(page))[0].status).toBe('doing');
+  await expect(page.locator('#ctxBody button')).toHaveText(['Mover a un proyecto', 'Duplicar', 'Borrar']);
+  await page.locator('#ctxSheet [data-close]').first().click();
+  await expect(page.locator('#ctxSheet')).not.toHaveClass(/show/);
+  await page.locator('.xrow .tfoc').click(); await expect(page.locator('#timer')).toBeVisible();
   await page.locator('#timer').evaluate(e => { e.hidden = true; });
   await page.locator('.xb').first().click();
   await page.locator('#detailBody [data-dact="more"]').click();
@@ -612,7 +612,7 @@ test('en el móvil no hay textos ni botones que se pisen, en ninguna pantalla', 
   await go('sinfecha'); await check('Listas');
   await go('hechas'); await check('Progreso');
   await go('sinfecha'); await act('[data-act="lsel"][data-k="sinfecha"]'); await check('Sin fecha');
-  await act('[data-act="lback"]'); await act('[data-key="crear"]'); await check('Listas, crear'); await act('[data-act="lsel"][data-k="estudio"]'); await check('Estudio'); await act('.lrow.subj[data-act="details"]');
+  await act('[data-act="lback"]'); await act('[data-k="mias"]'); await check('Mis listas'); await act('[data-act="lback"]'); await act('[data-k="proyectos"]'); await check('Proyectos'); await act('[data-act="lback"]'); await act('[data-act="lsel"][data-k="estudio"]'); await check('Estudio'); await act('.lrow.subj[data-act="details"]');
   await expect(page.locator('#detailSheet')).toHaveClass(/show/); await check('Detalle con partes', '#detailSheet');
   await act('#scrim'); await expect(page.locator('#detailSheet')).not.toHaveClass(/show/);
   await act('#fab'); await expect(page.locator('#taskSheet')).toHaveClass(/show/); await act('#quickRow [data-q="more"]'); await check('Nueva tarea', '#taskSheet');
@@ -719,13 +719,13 @@ test('Hoy compacto: los huecos libres salen en una línea y, al tocarlos, se pon
   await expect(page.locator('#time')).toHaveValue('13:30'); await expect(page.locator('#endTime')).toHaveValue('14:30'); await expect(page.locator('#date')).toHaveValue('2026-12-09');
 });
 
-test('Listas: lo suelto se completa desde el bloque grande, y Crear enseña proyecto y lista', async ({ page }) => {
+test('Listas: lo suelto se completa desde el bloque grande, y se crea dentro de Proyectos y de Mis listas', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('mis-tareas-v1', JSON.stringify([1, 2, 3, 4].map(i => ({ id: 't' + i, title: 'Idea ' + i, date: '', done: false, created: i })))));
   await page.reload(); await tab(page, 'sinfecha').click();
   await expect(page.locator('.lbrow')).toHaveCount(3); await expect(page.locator('.lbh')).toContainText('4');
   await page.getByRole('button', { name: 'Completar: Idea 1' }).click();
   await expect.poll(async () => (await saved(page)).find(t => t.id === 't1').done).toBe(true); await expect(page.locator('.lbh')).toContainText('3');
-  await page.locator('[data-key="crear"]').click(); await page.locator('[data-act="pnew"]').click(); await expect(page.locator('#projSheet')).toHaveClass(/show/);
+  await expect(page.locator('[data-act="pnew"], [data-act="fnew"]')).toHaveCount(0); await page.locator('.ltile', { hasText: 'Mis listas' }).click(); await expect(page.locator('[data-act="fnew"]')).toBeVisible(); await page.locator('[data-act="lback"]').click(); await page.locator('.ltile', { hasText: 'Proyectos' }).click(); await page.locator('[data-act="pnew"]').click(); await expect(page.locator('#projSheet')).toHaveClass(/show/);
 });
 
 test('Hábitos: tocar el nombre lo edita, «He caído» se marca y se quita, y los de contar suman con el círculo', async ({ page }) => {
@@ -764,15 +764,13 @@ test('Tu año en números: se apunta por total o calculando, se suma, se ve a pa
   await card.locator('[data-act="wrapyear"][data-d="1"]').click(); await expect(card.locator('.wrow')).toHaveCount(0); await expect(card.locator('.wother .chip')).toHaveText(['+ Flexiones', '+ Aspiradora']);
 });
 
-test('Hábitos con cuenta: se preparan de una vez, un toque apunta lo normal, se cambia la cantidad y el año se suma solo', async ({ page }) => {
+test('Hábitos con cuenta: un toque apunta lo normal, se cambia la cantidad y el año se suma solo', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-02-10T12:00:00+01:00'));
-  await page.evaluate(() => { localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'L', name: 'Leer un rato', kind: 'build', freq: 'daily', log: { '2027-02-08': 1, '2027-02-09': 1 }, created: 1 }]));
+  await page.evaluate(() => { const b = (id, name, qty, unit, order) => ({ id, name, kind: 'build', freq: 'daily', log: {}, created: 1, order, ...(qty ? { qty, unit, whole: true } : {}) });
+    localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ ...b('L', 'Leer un rato', 10, 'páginas', 1), log: { '2027-02-08': 1, '2027-02-09': 1 }, counts: { '2027-02-08': 10, '2027-02-09': 10 } }, b('D', 'Ducha', 0, '', 2), b('A', 'Pasar la aspiradora', 15, 'min', 3), b('F', 'Flexiones', 20, 'flexiones', 4), b('O', 'Dominadas', 5, 'dominadas', 5)]));
     localStorage.setItem('mis-tareas-wraps', JSON.stringify([{ id: 'm', title: 'Flexiones', kind: 'veces', unit: 'flexiones', order: 1, y: { 2027: 100 } }])); });
-  await page.reload(); await tab(page, 'hechas').click(); await page.locator('[data-act="wrapstart"]').click();
-  await expect(page.locator('.strow')).toHaveCount(7); await expect(page.locator('.strow', { hasText: 'Leer un rato' })).toContainText('ya lo tienes');
-  await page.locator('[data-sn="3"]').fill('20'); await page.locator('#startSheet [type=submit]').click();
+  await page.reload(); await tab(page, 'habitos').click();
   const H = async n => page.evaluate(n => JSON.parse(localStorage.getItem('mis-tareas-habitos')).find(h => h.name === n), n), T = '2027-02-10';
-  await expect(page.locator('.hab')).toHaveCount(7); expect((await H('Leer un rato')).counts).toEqual({ '2027-02-08': 10, '2027-02-09': 10 }); // los días ya marcados cuentan
   const row = n => page.locator('.hab', { hasText: n });
   await row('Flexiones').locator('.hcheck').click(); expect((await H('Flexiones')).counts[T]).toBe(20);
   await row('Flexiones').locator('.hamt').click(); await row('Flexiones').locator('.hcb.plus').click(); await expect(row('Flexiones').locator('.hamt')).toContainText('21 flexiones hoy');
@@ -786,7 +784,6 @@ test('Hábitos con cuenta: se preparan de una vez, un toque apunta lo normal, se
   await expect(w('Flexiones')).toHaveCount(1); await expect(w('Flexiones')).toContainText('121');
   await w('Ducha').locator('.wname').click(); await expect(page.locator('#wpSrc')).toContainText('1 vez'); await page.locator('#wpDel').click(); await expect(w('Ducha')).toHaveCount(0);
   await page.locator('.wother .chip', { hasText: 'Ducha' }).click(); await expect(w('Ducha')).toHaveCount(1);
-  await expect(page.locator('[data-act="wrapstart"]')).toHaveCount(0);
   // Poner cantidad a mano en un hábito
   await tab(page, 'habitos').click(); await row('Ducha').locator('.hname').click(); await page.locator('[data-meas="min"]').click(); await page.locator('#hQty').fill('10'); await page.locator('#hSave').click();
   expect(await H('Ducha')).toMatchObject({ qty: 10, unit: 'min', counts: { [T]: 10 } });
@@ -821,4 +818,77 @@ test('Vuelve cuando la hago: queda hecha ese día, se pone otra vez contando des
   // Editarla y que deje de volver
   await tab(page, 'sinfecha').click(); await page.locator('.vrow [data-act="tedit"][data-id="r"]').click(); await expect(page.locator('#repeat')).toHaveValue('vuelve');
   await page.locator('#repeat').selectOption(''); await page.locator('#taskSheet [type=submit]').first().click(); await expect(page.locator('.vrow [data-id="r"]')).toHaveCount(0);
+});
+
+test('Ficha sin Más opciones; ⋯ mueve a un proyecto (también a uno nuevo) y Proyectos los junta', async ({ page }) => {
+  await page.evaluate(() => { localStorage.setItem('mis-tareas-v1', JSON.stringify([{ id: 'a', title: 'Pintar', date: '', created: 1, notes: 'color azul', loc: 'Casa', tags: ['x'], remind: null }, { id: 'a1', title: 'Comprar pintura', parentId: 'a', date: '', created: 2 }, { id: 'b', title: 'Otra', date: '', created: 3 }]));
+    localStorage.setItem('mis-tareas-projects', JSON.stringify([{ id: 'P', name: 'Mudanza', color: 'azul', order: 1, done: false }])); });
+  await page.reload(); await tab(page, 'sinfecha').click(); await page.locator('[data-k="sinfecha"]').click();
+  const T = async id => (await saved(page)).find(t => t.id === id);
+  await page.locator('[data-act="tmenu"][data-id="a"]').click(); await page.locator('[data-ctx="move"]').click(); await page.locator('[data-ctx="to"]', { hasText: 'Mudanza' }).click();
+  await expect.poll(async () => [(await T('a')).project, (await T('a1')).project]).toEqual(['P', 'P']);
+  await page.locator('[data-act="tmenu"][data-id="b"]').click(); await page.locator('[data-ctx="move"]').click(); await page.locator('[data-ctx="tonew"]').click(); await page.locator('#projName').fill('Viaje'); await page.locator('#projSheet [type=submit]').click();
+  await expect.poll(async () => !!(await T('b')).project).toBe(true);
+  await page.locator('[data-act="lback"]').click(); await page.locator('.ltile', { hasText: 'Proyectos' }).click(); await expect(page.locator('.pcard2')).toHaveCount(2);
+  await page.locator('.pcard2', { hasText: 'Mudanza' }).click(); await page.locator('[data-act="tedit"][data-id="a"]').click();
+  await expect(page.locator('#moreOpts, #tplSave, #timerBtn')).toHaveCount(0); for (const f of ['#loc', '#notes']) await expect(page.locator(f)).toBeVisible(); await expect(page.locator('#remindField')).toBeHidden(); // solo lo que ya tenía
+  await page.locator('#title').fill('Pintar todo'); await page.locator('#submitBtn').click();
+  await expect.poll(async () => { const t = await T('a'); return [t.title, t.project, t.loc, t.notes, t.tags]; }).toEqual(['Pintar todo', 'P', 'Casa', 'color azul', ['x']]); // lo que ya tenía no se pierde
+  // Una nueva creada dentro del proyecto se queda en él
+  await page.locator('#fab').click(); await page.locator('#title').fill('Cajas'); await page.keyboard.press('Enter'); await expect.poll(async () => (await saved(page)).find(t => t.title === 'Cajas')?.project).toBe('P');
+  await page.locator('[data-act="lback"]').click(); await expect(page.locator('.pcard2')).toHaveCount(2); await page.locator('[data-act="lback"]').click(); await expect(page.locator('.lbig')).toBeVisible();
+});
+
+test('Rutinas en Hoy: se despliegan ahí mismo y cada paso se marca, se edita, se duplica y se borra', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-03-17T07:05:00+01:00'));
+  await page.evaluate(() => localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'R', name: 'Mañana', kind: 'routine', freq: 'daily', log: {}, created: 1, steps: [{ id: '1', time: '07:00', text: 'Cama' }, { id: '2', time: '07:10', text: 'Ducha' }, { id: '3', time: '07:30', text: 'Desayuno' }] }])));
+  await page.reload(); await tab(page, 'hoy').click();
+  const H = () => page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-habitos'))[0]), rows = page.locator('.rst');
+  await expect(rows).toHaveCount(0); await page.locator('.hli .tlb', { hasText: 'Mañana' }).click(); await expect(rows).toHaveCount(3); await expect(page.locator('#detailSheet')).not.toHaveClass(/show/);
+  await rows.nth(0).locator('.ck').click(); await expect(rows.nth(0)).toHaveClass(/done/);
+  await rows.nth(1).locator('[data-act="stepedit"]').click(); await page.locator('#stepText').fill('Ducha fría'); await page.locator('#stepTime').fill('07:40'); await page.locator('#stepSheet [type=submit]').click();
+  await expect(rows.nth(2)).toContainText('07:40'); await expect(rows.nth(2)).toContainText('Ducha fría');
+  await rows.nth(1).locator('[data-act="stepmenu"]').click(); await page.locator('[data-ctx="sdup"]').click(); await expect(rows).toHaveCount(4);
+  await rows.nth(1).locator('[data-act="stepmenu"]').click(); await page.locator('[data-ctx="sdel"]').click(); await expect(rows).toHaveCount(3); await page.locator('#toastUndo').click(); await expect(rows).toHaveCount(4);
+  await page.locator('.rt-foot [data-act="stepedit"]').click(); await page.locator('#stepText').fill('Salir'); await page.locator('#stepTime').fill('08:00'); await page.locator('#stepSheet [type=submit]').click(); await expect(rows).toHaveCount(5);
+  expect((await H()).steps.map(s => s.text)).toEqual(['Cama', 'Desayuno', 'Desayuno', 'Ducha fría', 'Salir']); expect((await H()).log['2027-03-17']).toBeUndefined();
+  await page.locator('#list .ck[data-act="rall"]').click(); await expect.poll(async () => (await H()).log['2027-03-17']).toBe(1);
+});
+
+test('Tu año en números desde Hoy: se suma la cantidad que quiera sin ser hábito, se corrige, se edita y un hábito puede pasar a solo contarse', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-01T12:00:00+01:00'));
+  await page.evaluate(() => localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'S', name: 'Sentadillas', kind: 'build', freq: 'daily', qty: 20, unit: 'sentadillas', whole: true, log: { '2026-12-30': 1, '2027-01-01': 1 }, counts: { '2026-12-30': 30, '2027-01-01': 20 }, created: 1 }])));
+  await page.reload(); await tab(page, 'hoy').click(); await page.locator('[data-act="yearopen"]').click();
+  const W = async t => page.evaluate(t => JSON.parse(localStorage.getItem('mis-tareas-wraps') || '[]').find(w => w.title === t), t), it = n => page.locator('.yitem', { hasText: n }), D = '2027-01-01';
+  await page.locator('[data-y="start"]').click(); await expect(page.locator('#startSheet')).toHaveClass(/show/); await expect(page.locator('.strow', { hasText: 'Sentadillas' })).toHaveCount(0);
+  const add = async (n, v, less) => { await it(n).locator('.yadd').click(); await it(n).locator('.yform input').fill(String(v)); if (less) await it(n).getByRole('button', { name: 'Restar' }).click(); else await page.keyboard.press('Enter'); await expect(page.locator('.yform')).toHaveCount(0); };
+  await page.locator('#startSheet [type=submit]').click(); await expect(page.locator('#yearSheet')).toHaveClass(/show/);
+  await add('Flexiones', 7); await add('Flexiones', 13); await expect(it('Flexiones')).toContainText('hoy 20 flexiones');
+  await add('Flexiones', 3, true); expect(await W('Flexiones')).toMatchObject({ y: { 2027: 17 }, log: { [D]: 17 } });
+  await add('aspiradora', 22); await expect(it('aspiradora')).toContainText('22 min');
+  // Cambiarlo a mi gusto
+  await it('Flexiones').locator('.yn').click(); await page.locator('#wpName').fill('Flexiones de rodillas'); await page.locator('#wrapSheet [type=submit]').click();
+  await expect(page.locator('#yearSheet')).toHaveClass(/show/); await add('rodillas', 9); expect((await W('Flexiones de rodillas')).y['2027']).toBe(26);
+  // Uno nuevo, empezando de cero
+  await page.locator('[data-y="new"]').click(); await page.locator('#wpName').fill('Cafés'); await page.locator('#wrapSheet [type=submit]').click(); await add('Cafés', 1); await expect(it('Cafés')).toContainText('1 vez');
+  // El hábito que solo se quería contar
+  await add('Sentadillas', 11); await expect(it('Sentadillas')).toContainText('hoy 31 sentadillas');
+  await it('Sentadillas').locator('.yfree').click(); await expect(it('Sentadillas').locator('.yfree')).toHaveCount(0); expect(await W('Sentadillas')).toMatchObject({ y: { 2026: 30, 2027: 31 }, log: { [D]: 31 } });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-habitos')).length)).toBe(0);
+  await page.locator('#toastUndo').click(); await expect(it('Sentadillas').locator('.yfree')).toHaveCount(1); await expect(it('Sentadillas')).toContainText('31 sentadillas');
+  await page.locator('#yearSheet [data-close]').first().click(); await expect(page.locator('[data-act="yearopen"]')).toContainText('Hoy has sumado');
+});
+
+test('Rutina de todos los días a cualquier hora: se crea sin horas, sale en Hoy aparte y se despliega', async ({ page }) => {
+  await page.reload(); await tab(page, 'habitos').click(); await page.locator('#fab').click(); await page.locator('#hKind [data-v="routine"]').click();
+  await page.locator('#hName').fill('Cuidarme'); await page.locator('[data-rt=""]').click();
+  for (const t of ['Crema', 'Estirar', 'Agua']) { await page.locator('#hStepAdd').click(); await page.locator('#hSteps [data-st="text"]').last().fill(t); }
+  await expect(page.locator('#hSteps input[type=time]').first()).toBeHidden(); await page.locator('#hSave').click(); await expect(page.locator('.hab', { hasText: 'Cuidarme' })).toContainText('A cualquier hora');
+  await tab(page, 'hoy').click(); const r = page.locator('.rtrow', { hasText: 'Cuidarme' }), st = page.locator('.rst'); await expect(r).toContainText('0/3 pasos'); await expect(page.locator('.hli', { hasText: 'Cuidarme' })).toHaveCount(0);
+  await r.locator('.chev').click(); await expect(st).toHaveText([/Crema/, /Estirar/, /Agua/]);
+  await st.nth(2).locator('[data-act="stepmenu"]').click(); await page.locator('[data-ctx="sup"]').click(); await expect(st).toHaveText([/Crema/, /Agua/, /Estirar/]);
+  await st.nth(0).locator('.ck').click(); await expect(r).toContainText('1/3 pasos'); await page.reload(); await tab(page, 'hoy').click(); await expect(r).toContainText('1/3 pasos');
+  await r.locator('.ck').click(); await expect(r).toHaveClass(/done/);
+  await tab(page, 'semana').click(); await page.locator('[data-act="calmode"][data-m="mes"]').click(); // la agenda no se rompe con una rutina sin hora
+  await tab(page, 'habitos').click(); await page.locator('.hname', { hasText: 'Cuidarme' }).click(); await expect(page.locator('[data-rt=""]')).toHaveAttribute('aria-pressed', 'true');
 });

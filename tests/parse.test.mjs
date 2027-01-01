@@ -29,11 +29,9 @@ test('repeticiones', () => {
   assert.deepEqual(p('repasar entre semana').days, [1, 2, 3, 4, 5]);
 });
 
-test('prioridad y etiquetas', () => {
+test('prioridad; la @ ya no es nada especial', () => {
   assert.equal(p('pagar recibo !').prio, 'alta');
-  const t = p('repasar tema 3 @cálculo @urgente');
-  assert.deepEqual(t.tags, ['cálculo', 'urgente']);
-  assert.equal(t.title, 'Repasar tema 3');
+  assert.deepEqual(p('Repasar tema 3 @cálculo'), { title: 'Repasar tema 3 @cálculo' });
 });
 
 test('un título sin nada especial no cambia', () => {
