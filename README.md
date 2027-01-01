@@ -62,6 +62,7 @@ Luego, en el iPhone, abre la app desde su icono de la pantalla de inicio → ⋯
 
 - **Escritura rápida**: “mañana a las 8 correr #entreno”, “los lunes y jueves gym”, “examen el 3 de diciembre !” (la `!` es prioridad alta). Lo entiende `parse.js`.
 - **Deslizar**: a la derecha completa, a la izquierda borra (con Deshacer).
+- **Vuelve cuando la hago** (Repetir): para lo de casa. Al tacharla queda hecha ese día y se pone otra igual sin fecha, contando desde entonces (`loop` días más o menos, 0 = cuando haga falta; `loopLog`, `loopLast`). Están en Listas, “Cada cierto tiempo”, ordenadas por lo que más toca; en Hoy salen las que ya tocan, y se suman solas en Tu año en números. Un hábito semanal o mensual se puede pasar a tarea de estas.
 - **Repetir**: cada día, días de la semana, cada semana o un día concreto de cada mes, con fecha de inicio y de fin.
 - **Partes**: divide una tarea en partes (p. ej. 20 temas repartidos de lunes a viernes); cada parte sale en su día y la tarea grande muestra 3/20 · 15 %. **Buscador** con la lupa.
 - **Categorías** editables en ⋯ → Categorías (nombre, color, orden, borrar).

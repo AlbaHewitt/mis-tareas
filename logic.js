@@ -63,6 +63,22 @@ export function alignStart(t) {
   if (t.repeat === 'mensual' && t.nth) { const c = nthDate(t.date, 0, t.nth, t.nthDay ?? 0); t.date = c >= t.date ? c : nthDate(t.date, 1, t.nth, t.nthDay ?? 0); }
   else if (t.repeat === 'mensual' && t.monthDay) { const c = monthDate(t.date, 0, t.monthDay); t.date = c >= t.date ? c : monthDate(t.date, 1, t.monthDay); }
 }
+// Tareas que vuelven al hacerlas: cuentan desde la última vez, no en días fijos.
+// loop = cada cuántos días más o menos (0 = cuando haga falta); loopLog = { día: minutos }; loopLast = última vez que dijiste tú
+export const isLoop = t => t.loop !== null && t.loop !== undefined;
+export function loopInfo(t, today = todayISO()) {
+  const gap = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 864e5), ds = Object.keys(t.loopLog || {}).filter(d => d <= today).sort();
+  const last = [ds[ds.length - 1] || '', t.loopLast || ''].sort().pop(), days = last ? Math.max(0, gap(last, today)) : null, rec = ds.slice(-6);
+  const usual = rec.length >= 3 ? Math.max(1, Math.round(gap(rec[0], rec[rec.length - 1]) / (rec.length - 1))) : null;
+  const ratio = t.loop ? (last ? days / t.loop : 1) : null;
+  return { last, days, usual, ratio, due: ratio !== null && ratio >= 1, next: t.loop && last ? addDays(last, t.loop) : '' };
+}
+export const loopEvery = n => ({ 1: 'cada día', 7: 'cada semana', 14: 'cada 2 semanas', 30: 'cada mes', 60: 'cada 2 meses', 90: 'cada 3 meses', 180: 'cada 6 meses', 365: 'cada año' })[n] || `cada ${n} días`;
+export function loopText(t, today) {
+  const i = loopInfo(t, today), ago = i.days === null ? 'sin hacer todavía' : i.days === 0 ? 'hecha hoy' : i.days === 1 ? 'hecha ayer' : `hace ${i.days} días`;
+  const u = i.usual && (!t.loop || Math.abs(i.usual - t.loop) >= Math.max(2, t.loop * .25)) ? `sueles ${loopEvery(i.usual)}` : '';
+  return [ago, t.loop ? loopEvery(t.loop) : u ? '' : 'cuando haga falta', u].filter(Boolean).join(' · ');
+}
 export function friendlyDate(iso) {
   const t = todayISO();
   if (iso === t) return 'Hoy';

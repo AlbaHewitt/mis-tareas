@@ -1458,6 +1458,8 @@
   .wrow { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); } .wrow .iconbtn { margin-right: -10px; color: var(--muted); }
   .wname { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 54px; padding: 12px 0; border: 0; background: transparent; color: var(--text); font: 400 16px/1.3 var(--f-body); text-align: left; }
   .wname span { min-width: 0; overflow-wrap: anywhere; } .wname b { flex: none; max-width: 60%; font: 700 20px/1.1 var(--f-display); text-align: right; } .wname small { font: 400 14px var(--f-body); color: var(--muted); }
+  #repeatField { grid-column: 1 / -1; }
+  .vrow { display: flex; align-items: center; gap: 2px; min-height: 62px; border-bottom: 1px solid var(--border); } .vb { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 8px 4px; border: 0; background: transparent; color: var(--text); font: 400 16px/1.3 var(--f-body); text-align: left; overflow-wrap: anywhere; } .vb small { font-size: 14px; color: var(--muted); } .vrow.due .vb small { color: var(--text); } .vbar { display: block; height: 5px; margin-top: 3px; max-width: 220px; border-radius: 3px; background: var(--sunken); overflow: hidden; } .vbar i { display: block; height: 100%; border-radius: 3px; background: var(--c); }
   .wother { margin-top: 12px; } .wauto { width: 34px; flex: none; }
   .wstart { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: 16px; background: var(--accent-soft); color: var(--text); text-align: left; } .wstart b { display: block; font: 700 17px/1.25 var(--f-display); } .wstart small { font-size: 14px; color: var(--muted); } .wstart .ic { color: var(--accent); }
   .wsrc { margin: 0; display: grid; gap: 4px; color: var(--muted); font-size: 15px; line-height: 1.35; } .wsrc[hidden] { display: none; } .wsrc b { font: 700 30px/1.05 var(--f-display); color: var(--text); }
@@ -1575,7 +1577,14 @@
       <label class="field" id="prioField" hidden><span class="label">Prioridad</span>
         <select class="inp" id="prio"><option value="normal">Normal</option><option value="alta">Alta</option><option value="baja">Baja</option></select></label>
       <label class="field" id="repeatField"><span class="label">Repetir</span>
-        <select class="inp" id="repeat"><option value="">No se repite</option><option value="diario">Cada día</option><option value="dias">Días de la semana</option><option value="semanal">Cada semana</option><option value="mensual">Cada mes</option><option value="anual">Cada año</option></select></label>
+        <select class="inp" id="repeat"><option value="">No se repite</option><option value="diario">Cada día</option><option value="dias">Días de la semana</option><option value="semanal">Cada semana</option><option value="mensual">Cada mes</option><option value="anual">Cada año</option><option value="vuelve">Vuelve cuando la hago</option></select></label>
+    </div>
+    <div class="box-card" id="loopOpts" hidden>
+      <p class="hint">Al tacharla queda hecha ese día y se vuelve a poner sola, contando desde entonces.</p>
+      <span class="label">Más o menos cada cuánto</span>
+      <div class="chips wrap" id="loopChips"></div>
+      <div class="everyrow" id="loopNRow"><span>Cada</span><input class="inp" type="number" id="loopN" inputmode="numeric" min="1" max="400" aria-label="Cada cuántos días"><span>días</span></div>
+      <label class="pickbtn tbtn"><span class="label">La última vez</span><span id="loopLastText">No me acuerdo</span><input type="date" id="loopLast" aria-label="La última vez que la hiciste"></label>
     </div>
     <div class="box-card" id="repeatOpts" hidden>
       <div class="everyrow"><span>Cada</span><input class="inp" type="number" id="every" inputmode="numeric" min="1" max="99" value="1" aria-label="Cada cuántos"><span id="everyUnit">días</span></div>
@@ -1867,6 +1876,7 @@
       <input class="inp" type="number" id="hMin" inputmode="numeric" min="1" max="240" value="10"></label>
     </div>
     <button class="btn primary block" type="submit" id="hSave">Crear hábito</button>
+    <button class="btn block" type="button" id="hToLoop" hidden>Pasarlo a tarea que vuelve al hacerla</button>
     <button class="btn danger block" type="button" id="hDelete" hidden>Borrar hábito</button>
   </div>
 </form>

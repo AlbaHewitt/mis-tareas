@@ -792,3 +792,33 @@ test('Hábitos con cuenta: se preparan de una vez, un toque apunta lo normal, se
   expect(await H('Ducha')).toMatchObject({ qty: 10, unit: 'min', counts: { [T]: 10 } });
   await page.reload(); await tab(page, 'habitos').click(); await expect(row('Ducha').locator('.hamt')).toContainText('10 min hoy');
 });
+
+test('Vuelve cuando la hago: queda hecha ese día, se pone otra vez contando desde hoy, se ordena por lo que toca y se suma al año', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-03-17T12:00:00+01:00'));
+  await page.evaluate(() => localStorage.setItem('mis-tareas-v1', JSON.stringify([
+    { id: 's', title: 'Cambiar las sábanas', cat: 'casa', created: 1, loop: 14, loopLog: { '2027-03-14': 0 } },
+    { id: 'n', title: 'Limpiar la nevera', cat: 'casa', created: 2, loop: 0, loopLog: { '2027-01-10': 0 } },
+    { id: 'r', title: 'Regar', cat: 'casa', created: 3, loop: 7, loopLog: { '2027-03-11': 0 } }])));
+  await page.evaluate(() => localStorage.setItem('mis-tareas-habitos', JSON.stringify([{ id: 'F', name: 'Fregar el suelo', kind: 'build', freq: 'weekly', target: 1, qty: 20, unit: 'min', whole: true, log: { '2027-03-01': 1 }, counts: { '2027-03-01': 20 }, created: 1 }])));
+  await page.reload(); await tab(page, 'sinfecha').click(); await expect(page.locator('.lbig')).not.toContainText('sábanas');
+  await page.locator('.ltile', { hasText: 'Cada cierto tiempo' }).click(); await expect(page.locator('.vrow')).toHaveCount(3);
+  await expect(page.locator('.vrow').first()).toContainText('Regar'); await expect(page.locator('.vrow').last()).toContainText('nevera');
+  // Nueva
+  await page.locator('[data-act="loopnew"]').click(); await expect(page.locator('#loopOpts')).toBeVisible(); await page.locator('#title').fill('Pasar la aspiradora');
+  await page.locator('#loopN').fill('10'); await page.locator('#loopLast').fill('2027-03-06'); await page.locator('#minutes').evaluate(e => { e.value = '15'; }); await page.locator('#taskSheet [type=submit]').first().click();
+  const row = page.locator('.vrow', { hasText: 'aspiradora' }); await expect(row).toContainText('hace 11 días · cada 10 días'); await expect(page.locator('.vrow').first()).toContainText('aspiradora');
+  // En Hoy sale porque ya toca; al tacharla queda hecha hoy y vuelve a la lista
+  await tab(page, 'hoy').click(); await expect(page.locator('.vrow')).toHaveCount(1); await page.locator('.vrow .ck').click();
+  await expect(page.locator('.vrow')).toHaveCount(0); await expect(page.locator('.xrow.done', { hasText: 'aspiradora' })).toHaveCount(1); await expect(page.locator('#toastText')).toContainText('27 de marzo');
+  const T = () => page.evaluate(() => JSON.parse(localStorage.getItem('mis-tareas-v1')).filter(t => t.title === 'Pasar la aspiradora').map(t => [t.done, t.date, t.loopLog?.['2027-03-17'] ?? null]));
+  expect(await T()).toEqual([[true, '2027-03-17', null], [false, '', 15]]);
+  // Desmarcar no deja dos; volver a marcar, tampoco
+  await page.locator('.xrow.done .ck').click(); expect(await T()).toEqual([[false, '', null]]); await page.locator('.vrow .ck').click(); await page.locator('#toastUndo').click(); expect(await T()).toEqual([[false, '', null]]); await page.locator('.vrow .ck').click();
+  await page.reload(); await tab(page, 'hechas').click(); await expect(page.locator('.wrow', { hasText: 'aspiradora' })).toContainText('15 min');
+  // Un hábito semanal se convierte sin perder lo que llevaba
+  await tab(page, 'habitos').click(); await page.locator('.hname', { hasText: 'Fregar' }).click(); await page.locator('#hToLoop').click();
+  await expect(page.locator('.vrow', { hasText: 'Fregar' })).toContainText('hace 16 días · cada semana'); await tab(page, 'hechas').click(); await expect(page.locator('.wrow', { hasText: 'Fregar' })).toContainText('20 min');
+  // Editarla y que deje de volver
+  await tab(page, 'sinfecha').click(); await page.locator('.vrow [data-act="tedit"][data-id="r"]').click(); await expect(page.locator('#repeat')).toHaveValue('vuelve');
+  await page.locator('#repeat').selectOption(''); await page.locator('#taskSheet [type=submit]').first().click(); await expect(page.locator('.vrow [data-id="r"]')).toHaveCount(0);
+});

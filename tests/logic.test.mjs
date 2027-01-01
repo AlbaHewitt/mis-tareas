@@ -91,3 +91,14 @@ test('tu año en números: totales, números grandes, frases y cuadraditos', () 
   assert.deepEqual(L.yearSquares('veces', 3650), { each: 50, label: '50', n: 73 }); assert.deepEqual(L.yearSquares('tiempo', 1040), { each: 10, label: '10 minutos', n: 104 });
   assert.equal(L.daysOfYear(2028), 366);
 });
+
+test('tareas que vuelven: cuentan desde la última vez y aprenden cada cuánto', () => {
+  const t = { loop: 7, loopLog: { [d(-8)]: 15 } }, i = L.loopInfo(t);
+  assert.equal(i.days, 8); assert.ok(i.due); assert.equal(i.next, d(-1));
+  assert.equal(L.loopInfo({ loop: 7, loopLog: { [d(-6)]: 0 } }).due, false);
+  assert.equal(L.loopInfo({ loop: 7, loopLog: {} }).due, true); // sin hacer todavía: toca
+  assert.equal(L.loopInfo({ loop: 0, loopLog: { [d(-90)]: 0 } }).due, false); // cuando haga falta: no insiste
+  assert.equal(L.loopInfo({ loop: 7, loopLog: { [d(-30)]: 0, [d(-19)]: 0, [d(-8)]: 0 } }).usual, 11);
+  assert.match(L.loopText({ loop: 7, loopLog: { [d(-30)]: 0, [d(-19)]: 0, [d(-8)]: 0 } }), /hace 8 días · cada semana · sueles cada 11 días/);
+  assert.equal(L.loopInfo({ loop: 7, loopLog: {}, loopLast: d(-2) }).days, 2);
+});

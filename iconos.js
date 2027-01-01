@@ -4,6 +4,7 @@
 // del sistema (donde no cabe un dibujo) el emoticono simplemente se quita.
 
 const P = {
+  repeat: '<path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
   flame: '<path d="M12 3c.6 3 3.2 4.6 4.4 6.8A6.2 6.2 0 1 1 6.2 11c.7 1.4 1.7 2.2 2.8 2.4C8.6 9.6 10.2 6 12 3z"/>',
   flag: '<path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/>',

@@ -3,7 +3,7 @@ import { startIcons, noEmoji, icon } from './iconos.js';
 import { parseQuick, fold } from './parse.js';
 import { toICS, googleURL } from './cal.js';
 import { parseICS, parseCSV, rowsToTasks, linesToTitles, toCSV } from './io.js';
-import { DAY_ORDER, DAY_LETTER, MONTHS_SHORT, normTag, pad, isoDate, todayISO, parseISO, addDays, dim, mondayOf, toMin, uid, esc, cap, monthDate, stepDate, nextDate, alignStart, friendlyDate, longDate, repeatLabel, durationMin, isLate, habitOK, PERIODIC, periodStart, periodCount, prevPeriod, applies, habitStreak, habitBest, wakeTarget, fmtDur, judgeSleep, nowHM, isoWeek, SHOP_SECS, shopSection, shopKey, miles, yearTotal, daysOfYear, yearBig, yearFact, yearSquares } from './logic.js';
+import { DAY_ORDER, DAY_LETTER, MONTHS_SHORT, normTag, pad, isoDate, todayISO, parseISO, addDays, dim, mondayOf, toMin, uid, esc, cap, monthDate, stepDate, nextDate, alignStart, friendlyDate, longDate, repeatLabel, durationMin, isLate, isLoop, loopInfo, loopEvery, loopText, habitOK, PERIODIC, periodStart, periodCount, prevPeriod, applies, habitStreak, habitBest, wakeTarget, fmtDur, judgeSleep, nowHM, isoWeek, SHOP_SECS, shopSection, shopKey, miles, yearTotal, daysOfYear, yearBig, yearFact, yearSquares } from './logic.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const COLORS = ['violeta', 'naranja', 'verde', 'azul', 'gris', 'rosa', 'rojo', 'amarillo', 'turquesa', 'marron'];
@@ -69,7 +69,7 @@ function closeMenu() { document.querySelectorAll('.iosmenu, .iosmenu-back').forE
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.iosmenu')) { e.stopPropagation(); closeMenu(); } }, true);
 let editingId = null, formCat = 'personal', formDays = [], formParts = [], formNoDate = false, splitDays = [1, 2, 3, 4, 5], formSomeday = false, formTonight = false;
 
-document.documentElement.dataset.v = '61';
+document.documentElement.dataset.v = '62';
 // Safari del iPhone solo enseña el estado "pulsado" (:active) si la página escucha los toques
 document.addEventListener('touchstart', () => {}, { passive: true });
 // Safari a veces ofrece la tarjeta o la dirección en campos que no tienen nada que ver (p. ej. la lista de la compra):
@@ -175,6 +175,8 @@ function clean(t) {
     cd: !!t.cd && !!t.date, flag: !!t.flag, project: String(t.project || '').slice(0, 60), status: t.status === 'doing' && !t.done ? 'doing' : '',
     born: Number(t.born) >= 1900 && Number(t.born) <= 2100 ? Math.round(Number(t.born)) : null,
     links: cleanLinks(t.links), photos: Array.isArray(t.photos) ? t.photos.map(String).slice(0, 20) : [],
+    loop: num(t.loop) === null ? null : Math.max(0, Math.min(400, Math.round(Number(t.loop)))), loopId: String(t.loopId || '').slice(0, 60), nextId: String(t.nextId || '').slice(0, 60), loopLast: /^\d{4}-\d{2}-\d{2}$/.test(t.loopLast || '') ? t.loopLast : '',
+    loopLog: t.loopLog && typeof t.loopLog === 'object' ? Object.fromEntries(Object.entries(t.loopLog).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && Number(v) >= 0).sort().slice(-800)) : {},
     streak: Number(t.streak) || 0, best: Number(t.best) || 0,
     history: Array.isArray(t.history) ? t.history.filter(d => typeof d === 'string').slice(-120) : [],
     ptsDay: t.ptsDay || '', focus: Number(t.focus) || 0,
@@ -904,11 +906,18 @@ function renderWhen() {
   $('#tonightBtn').hidden = ev || formNoDate || date !== todayISO(); $('#tonightBtn').setAttribute('aria-pressed', formTonight);
   $('#cdBtn').hidden = formNoDate || !date || date <= todayISO(); $('#cdBtn').setAttribute('aria-pressed', formCd);
   // Sin fecha no hay prioridad, repetición ni aviso: salen al ponerle un día
-  ['#repeatField', '#remindField'].forEach(x => $(x).hidden = formNoDate);
-  $('#repeat').disabled = formNoDate || formParts.length > 0;
-  if (formNoDate || formParts.length) $('#repeat').value = '';
-  const r = $('#repeat').value;
-  $('#repeatOpts').hidden = !r;
+  // (salvo que vuelva al hacerla: eso no necesita día)
+  $('#remindField').hidden = formNoDate; $('#repeatField').hidden = ev && formNoDate;
+  $('#repeat').disabled = formParts.length > 0;
+  [...$('#repeat').options].forEach(o => { o.disabled = o.value === 'vuelve' ? ev : !!o.value && formNoDate; });
+  if (formParts.length || $('#repeat').selectedOptions[0]?.disabled) $('#repeat').value = '';
+  const r = $('#repeat').value, vu = r === 'vuelve';
+  $('#repeatOpts').hidden = !r || vu; $('#loopOpts').hidden = !vu;
+  if (vu) {
+    $('#loopChips').innerHTML = [[3, '3 días'], [7, 'Una semana'], [14, '2 semanas'], [30, 'Un mes'], [90, '3 meses'], [0, 'Cuando haga falta']].map(([v, l]) => `<button type="button" class="chip" data-loop="${v}" aria-pressed="${formLoop === v}">${l}</button>`).join('');
+    $('#loopNRow').hidden = formLoop === 0; if (document.activeElement !== $('#loopN')) $('#loopN').value = formLoop || '';
+    $('#loopLastText').textContent = $('#loopLast').value ? longDate($('#loopLast').value) : 'No me acuerdo';
+  }
   const n = Math.max(1, Number($('#every').value) || 1), U = { diario: ['día', 'días'], dias: ['semana', 'semanas'], semanal: ['semana', 'semanas'], mensual: ['mes', 'meses'], anual: ['año', 'años'] }[r] || ['', ''];
   $('#everyUnit').textContent = n === 1 ? U[0] : U[1];
   $('#everyHint').textContent = r === 'dias' ? (n === 2 ? 'Una semana sí y otra no.' : n === 1 ? 'Pon 2 para una semana sí y otra no.' : '') : '';
@@ -1044,6 +1053,9 @@ $('#daysRow').addEventListener('click', e => {
 $('#until').addEventListener('change', renderWhen);
 let formMonthMode = 'day';
 $('#every').addEventListener('input', renderWhen);
+$('#loopChips').addEventListener('click', e => { const b = e.target.closest('[data-loop]'); if (b) { formLoop = +b.dataset.loop; renderWhen(); } });
+$('#loopN').addEventListener('input', () => { formLoop = Math.max(1, Math.min(400, Math.round(Number($('#loopN').value)) || 7)); renderWhen(); });
+$('#loopLast').addEventListener('change', () => { if ($('#loopLast').value > todayISO()) $('#loopLast').value = todayISO(); renderWhen(); });
 $('#mMode').addEventListener('click', e => { const b = e.target.closest('[data-mm]'); if (b) { formMonthMode = b.dataset.mm; renderWhen(); } });
 $('#clearUntil').addEventListener('click', () => { $('#until').value = ''; renderWhen(); });
 $('#title').addEventListener('input', renderDetected);
@@ -1152,7 +1164,9 @@ function openForm(id, preset) {
   $('#endTime').value = t ? (t.endTime || '') : (preset?.end || (preset?.time ? hhmm(toMin(preset.time) + 60) : ''));
   $('#loc').value = t ? (t.loc || '') : '';
   $('#prio').value = t ? (t.prio || 'normal') : 'normal';
-  $('#repeat').value = t ? (t.repeat || '') : '';
+  [...$('#repeat').options].forEach(o => { o.disabled = false; });
+  $('#repeat').value = t ? (isLoop(t) ? 'vuelve' : t.repeat || '') : preset?.loop !== undefined ? 'vuelve' : '';
+  formLoop = t && isLoop(t) ? t.loop : preset?.loop ?? 7; $('#loopLast').value = t && isLoop(t) ? loopInfo(t).last : '';
   formDays = t && Array.isArray(t.days) ? [...t.days] : [];
   $('#monthDay').value = '';
   renderMonthDay();
@@ -1168,7 +1182,7 @@ function openForm(id, preset) {
   formPrevStart = t ? (t.time || '') : '';
   $('#partsField').open = formParts.length > 0;
   $('#splitFrom').value = ''; $('#splitTo').value = ''; $('#splitName').value = ''; $('#splitBox').open = false; $('#partNew').value = '';
-  $('#taskSheet').classList.toggle('qmode', !t);
+  $('#taskSheet').classList.toggle('qmode', !t && preset?.loop === undefined);
   $('#submitBtn').textContent = t ? 'Guardar' : 'Añadir';
   $('#deleteBtn').hidden = !t;
   $('#calRow').hidden = !(t && t.date);
@@ -1187,6 +1201,7 @@ $('#fab').addEventListener('click', () => {
   if (query) return openForm(null);
   if (view === 'habitos') return openHabit(null);
   if (view === 'sinfecha' && listSel === 'compra') { $('#listAddText')?.focus(); return; }
+  if (view === 'sinfecha' && listSel === 'vuelven') return newLoop();
   if (view === 'sinfecha' && listSel === 'estudio') return openForm(null, { cat: studyCat()?.id || '' });
   openForm(null);
 });
@@ -1219,6 +1234,8 @@ $('#taskSheet').addEventListener('submit', e => {
     if (p.tags) data.tags = [...new Set([...data.tags, ...p.tags.map(normTag)])];
     if (p.repeat && !formParts.length) { data.repeat = p.repeat; data.days = p.days || []; data.every = p.every || 1; data.nth = p.nth || null; data.nthDay = p.nthDay ?? null; data.monthDay = null; }
   }
+  data.loop = null; data.loopLast = '';
+  if (data.repeat === 'vuelve') Object.assign(data, { repeat: '', every: 1, until: '', loop: formLoop, loopLast: $('#loopLast').value });
   if (data.cat === 'cumple' && data.date && !data.repeat && !formParts.length) data.repeat = 'anual';
   if (!data.date) { data.time = ''; data.endTime = ''; data.repeat = ''; }
   if (data.kind === 'tarea' && data.time) data.endTime = hhmm(toMin(data.time) + (data.minutes || durationMin(data) || 60));
@@ -1235,13 +1252,13 @@ $('#taskSheet').addEventListener('submit', e => {
   if (t.done && !formDone) setDone(t, false);
   else if (t.done && (t.ptsDay !== doneDayOf(t) || t.doneAt !== doneAtOf(t))) { setDone(t, false); setDone(t, true); }
   else if (!t.done && formDone && !formParts.length) setDone(t, true);
-  const isNew = !editingId;
+  const isNew = !editingId, back = t.done && isLoop(t) ? loopBack(t) : null;
   store.put(t).catch(writeFailed);
   saveParts(t);
   closeSheets();
   if (isNew) {
-    const when = t.date ? `${friendlyDate(t.date).toLowerCase()}${t.time ? ', ' + t.time : ''}` : 'sin fecha, en Listas';
-    showToast(t.done ? `Apuntada como hecha: ${when}` : `Añadida: ${when}`, () => { const gone = [t, ...children(t.id)]; tasks = tasks.filter(x => !gone.includes(x)); gone.forEach(g => store.remove(g.id).catch(writeFailed)); });
+    const when = t.date ? `${friendlyDate(t.date).toLowerCase()}${t.time ? ', ' + t.time : ''}` : isLoop(t) ? 'en Listas, Cada cierto tiempo' : 'sin fecha, en Listas';
+    showToast(t.done ? `Apuntada como hecha: ${when}` : `Añadida: ${when}`, () => { const gone = [t, ...(back ? [back] : []), ...children(t.id)]; tasks = tasks.filter(x => !gone.includes(x)); gone.forEach(g => store.remove(g.id).catch(writeFailed)); });
   }
   render();
 });
@@ -1271,7 +1288,7 @@ $('#tplSave').addEventListener('click', () => {
   const tpl = {
     id: 'tp' + uid(), name,
     task: { title: name, cat: formCat, noDate: formNoDate, time: $('#time').value, endTime: $('#endTime').value, prio: $('#prio').value,
-      repeat: $('#repeat').value, days: formDays, monthDay: $('#repeat').value === 'mensual' && formMonthMode === 'day' ? Number($('#monthDay').value) : null,
+      repeat: $('#repeat').value === 'vuelve' ? '' : $('#repeat').value, days: formDays, monthDay: $('#repeat').value === 'mensual' && formMonthMode === 'day' ? Number($('#monthDay').value) : null,
       every: Math.max(1, Number($('#every').value) || 1), nth: $('#repeat').value === 'mensual' && formMonthMode === 'nth' ? Number($('#nth').value) : null, nthDay: $('#repeat').value === 'mensual' && formMonthMode === 'nth' ? Number($('#nthDay').value) : null,
       minutes: $('#minutes').value, remind: $('#remind').value, notes: $('#notes').value.trim() },
     parts: formParts.map(p => ({ title: p.title, offset: p.date && base ? Math.round((parseISO(p.date) - parseISO(base)) / 864e5) : null })),
@@ -1453,14 +1470,30 @@ function restore(snaps) {
   });
   store.putMany(snaps).catch(writeFailed);
 }
+// Al hacer una que vuelve: queda hecha ese día y se pone otra igual, sin fecha, contando desde hoy
+function loopBack(t) {
+  if (t.nextId && tasks.some(x => x.id === t.nextId)) return null;
+  const { id: _i, done, doneAt, spawned, ptsDay, nextId, focusLog, focus, time, endTime, remind, tonight, cd, status, ...rest } = structuredClone(t), day = t.ptsDay || todayISO();
+  const nx = { ...rest, id: uid(), done: false, created: Date.now(), date: '', loopId: t.loopId || t.id, loopLog: { ...(t.loopLog || {}), [day]: (Number(t.loopLog?.[day]) || 0) + (Number(t.focusLog?.[day]) || Number(t.minutes) || 0) } };
+  t.loopId = nx.loopId; t.nextId = nx.id; tasks.push(nx); store.put(nx).catch(writeFailed);
+  return nx;
+}
 function toggle(id) {
   const t = tasks.find(x => x.id === id); if (!t) return;
   const parent = t.parentId ? tasks.find(x => x.id === t.parentId) : null;
   const before = snapshot([t, ...(parent ? [parent] : [])]);
   const created = [];
   const nowDone = !t.done;
+  // La que vuelve al hacerla cuenta en el día en que la haces, aunque tuviera otro puesto
+  if (nowDone && isLoop(t) && t.date !== todayISO()) { t.date = todayISO(); t.time = ''; t.endTime = ''; }
   setDone(t, nowDone);
   let msg = nowDone ? `Hecha${t.ptsDay && t.ptsDay !== todayISO() ? ` (${friendlyDate(t.ptsDay).toLowerCase()})` : ''}: ${t.title}` : `Pendiente otra vez: ${t.title}`;
+  if (nowDone && isLoop(t)) { const nx = loopBack(t); if (nx) { created.push(nx.id); const i = loopInfo(nx); msg += i.next ? ` · vuelve a tocar hacia el ${parseISO(i.next).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}` : ' · sigue en tu lista'; } }
+  else if (!nowDone && isLoop(t) && t.nextId) {
+    // Si la desmarcas, la que se había vuelto a poner se quita (si ya la hiciste otra vez, esta deja de volver)
+    const nx = tasks.find(x => x.id === t.nextId); t.nextId = '';
+    if (nx && !nx.done) { before.push(...snapshot([nx])); tasks = tasks.filter(x => x !== nx); store.remove(nx.id).catch(writeFailed); t.date = ''; } else if (nx) t.loop = null;
+  }
   if (nowDone && t.repeat && !t.spawned) {
     t.spawned = true;
     t.streak = (t.streak || 0) + 1; t.best = Math.max(t.best || 0, t.streak);
@@ -1887,6 +1920,7 @@ function seedHabits() {
   render();
 }
 let editingHabit = null, hKind = 'build', hFreq = 'daily', hDelArmed = false;
+let formLoop = 7; // cada cuántos días vuelve, más o menos
 let hMeas = 'no', hWhole = true; // qué se apunta en cada hábito
 function renderHabitChips() {
   document.querySelectorAll('#hKind [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === hKind));
@@ -1953,7 +1987,7 @@ function openHabit(id) {
   hMDays = h && h.kind === 'build' && h.freq === 'monthly' ? [...(h.mdays || [])] : [];
   $('#habitTitle').textContent = h ? 'Editar hábito' : 'Nuevo hábito';
   $('#hSave').textContent = h ? 'Guardar' : 'Crear hábito';
-  $('#hDelete').hidden = !h; $('#hDelete').textContent = 'Borrar hábito'; hDelArmed = false;
+  $('#hToLoop').hidden = !h || h.kind !== 'build' || !['weekly', 'monthly'].includes(h.freq); $('#hDelete').hidden = !h; $('#hDelete').textContent = 'Borrar hábito'; hDelArmed = false;
   // Solo se sugieren los hábitos que aún no tienes (y la rutina de sueño, si no tienes una)
   const have = new Set(habits.map(x => fold(x.name)));
   const sug = SEED_HABITS.map((s, i) => [s, i]).filter(([s]) => !have.has(fold(s.name)));
@@ -1990,6 +2024,15 @@ $('#habitSheet').addEventListener('submit', e => {
   if (h) { const c = cleanHabit({ ...h, ...data }); if (!(c.qty >= 1)) { delete h.qty; delete h.unit; delete h.counts; } if (!c.whole) delete h.whole; if (!c.time) delete h.time; if (h.kind === 'build' && !c.days) delete h.days; if (!c.mdays) delete h.mdays; Object.assign(h, c); if (counted(h) && $('#hPast').checked) fillPast(h); }
   else { h = { id: 'h' + uid(), ...cleanHabit({ ...data, order: Date.now() }) }; habits.push(h); }
   store.putHabit(h).catch(writeFailed); closeSheets(); render();
+});
+// Un hábito de casa (la aspiradora) pasa a ser una tarea que vuelve al hacerla, con todo lo que llevaba
+$('#hToLoop').addEventListener('click', () => {
+  const h = habits.find(x => x.id === editingHabit); if (!h) return;
+  const log = Object.fromEntries(Object.entries(h.log || {}).filter(e => e[1] === 1).map(([d]) => [d, counted(h) && isMin(h) ? countOf(h, d) : 0]));
+  const t = { id: uid(), title: h.name, cat: cats.find(c => c.id === 'casa' || /^casa$/i.test(c.name))?.id || '', kind: 'tarea', date: '', done: false, created: Date.now(), minutes: counted(h) && isMin(h) ? h.qty : null, loop: Math.max(1, Math.round((h.freq === 'weekly' ? 7 : 30) / (h.target || 1))), loopLog: log, loopLast: '' };
+  const w = wraps.find(x => x.src === 'h:' + h.id); if (w) saveRow('wraps', { ...w, src: 'l:' + t.id });
+  tasks.push(t); store.put(t).catch(writeFailed); habits = habits.filter(x => x !== h); toTrash('habit', h.name, h); store.removeHabit(h.id).catch(writeFailed);
+  closeSheets(); view = 'sinfecha'; listSel = 'vuelven'; $('#scroller').scrollTop = 0; render(); showToast(`${h.name} ya es una tarea que vuelve al hacerla`);
 });
 $('#hDelete').addEventListener('click', () => {
   if (!hDelArmed) { hDelArmed = true; $('#hDelete').textContent = 'Toca otra vez: se borra con todo su historial'; return; }
@@ -3082,6 +3125,8 @@ function renderDetails() {
     root.flag ? '<span class="flag">🚩 Con bandera</span>' : '',
     t.status === 'doing' && !t.done ? '<span class="doing">▶ Haciendo</span>' : '',
     root.repeat ? `<span>↻ ${repeatLabel(root)}</span>` : '',
+    isLoop(root) && !root.done ? `<span>↻ ${esc(loopText(root))}</span>` : '',
+    isLoop(root) && !root.done && Object.keys(root.loopLog || {}).length ? `<span>Últimas veces: ${Object.keys(root.loopLog).sort().slice(-4).reverse().map(d => parseISO(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })).join(', ')}</span>` : '',
     ageOn(root, t.date) ? `<span>🎂 cumple ${ageOn(root, t.date)}</span>` : '',
     proj ? `<button type="button" class="projchip" data-golink="proj" data-id="${proj.id}">📁 ${esc(proj.name)}</button>` : '',
     (t.loc || root.loc) ? `<a class="dloc" href="https://maps.apple.com/?q=${encodeURIComponent(t.loc || root.loc)}" target="_blank" rel="noopener">📍 ${esc(t.loc || root.loc)}</a>` : '',
@@ -3258,7 +3303,8 @@ function hoyHTML() {
   let hs = due.filter(h => !habitAt(h, todayISO())); if (hs.length > 6) hs = hs.filter(h => !habitDoneToday(h));
   const habs = due.length ? `<h2 class="group"><span>Hábitos</span><button class="btn small" data-act="gohabits">${nOk} de ${due.length} ›</button></h2>${hs.length ? `<div class="hoyhabs">${hs.map(h => { const ok = habitDoneToday(h);
     return `<button type="button" class="hh1${ok ? ' on' : ''}" data-act="hok" data-id="${h.id}" aria-pressed="${ok}" aria-label="${ok ? 'Hecho' : 'Marcar'}: ${esc(h.name)}"><span class="ck${ok ? ' on' : ''}" style="--c:var(--k-verde)">${TICK('var(--surface)')}</span><span>${esc(h.name)}${!counted(h) ? '' : h.whole ? (countOf(h) ? ` · ${esc(amtTxt(h, countOf(h)))}` : '') : ` ${countOf(h)}/${h.qty}`}</span></button>`; }).join('')}</div>` : ''}` : '';
-  const side = loose + habs, foot = acts && !loose ? `<div class="hoymore end">${acts}</div>` : '';
+  const lo = tasks.filter(loopDue).sort(loopSort), toca = lo.length ? `<h2 class="group"><span>Ya toca</span><button class="btn small" data-act="lsel" data-k="vuelven">${lo.length > 3 ? `Ver las ${lo.length}` : 'Ver todo'} ›</button></h2><div class="vlist">${lo.slice(0, 3).map(loopRow).join('')}</div>` : '';
+  const side = loose + toca + habs, foot = acts && !loose ? `<div class="hoymore end">${acts}</div>` : '';
   if (wide && items.length) return html + `<div class="hoygrid"><div class="hoymain">${line}${foot}</div>${side ? `<div class="hoyside">${side}</div>` : ''}</div>`;
   return html + `<div class="hoygrid"><div class="hoymain">${line}${foot}${empty}${side}</div></div>`;
 }
@@ -3580,6 +3626,7 @@ function duplicateTask(id, date) {
   const base = ({ id: _i, done, doneAt, spawned, pts, points, ptsDay, history, streak, best, gcal, focus, focusLog, siriKey, ...rest }) => structuredClone(rest);
   const shift = date && t.date ? Math.round((parseISO(date) - parseISO(t.date)) / 864e5) : 0;
   const copy = { ...base(t), id: uid(), done: false, created: Date.now(), date: date || t.date, status: '', photos: [] };
+  copy.loopLog = {}; copy.loopId = ''; copy.nextId = '';
   if (!copy.date) { copy.time = ''; copy.endTime = ''; copy.repeat = ''; }
   else { copy.inbox = false; copy.someday = false; }
   alignStart(copy);
@@ -3736,7 +3783,8 @@ try { localStorage.removeItem('mis-tareas-boards'); } catch {}
 // Sin fecha de verdad: ni la suya, ni la de sus partes pendientes, ni la de la tarea en la que está metida
 const noDate = t => !t.date && !children(t.id).some(c => c.date && (!c.done || t.done)) && !(t.parentId && tasks.find(p => p.id === t.parentId)?.date);
 function listHit(k, t) {
-  if (k === 'sinfecha') return noDate(t) && !t.inbox && !t.someday;
+  if (k === 'sinfecha') return noDate(t) && !t.inbox && !t.someday && !(isLoop(t) && !t.done);
+  if (k === 'vuelven') return isLoop(t) && !t.done && !t.parentId;
   if (k === 'someday') return !t.date && !!t.someday;
   if (k === 'flag') return !!t.flag;
   if (k === 'estudio') return !t.parentId && isStudyTask(t);
@@ -3747,7 +3795,7 @@ function listHit(k, t) {
 }
 function listTitle(k) {
   if (!k) return 'Listas';
-  if (k === 'sinfecha') return 'Sin fecha'; if (k === 'someday') return 'Algún día'; if (k === 'flag') return 'Con bandera'; if (k === 'estudio') return 'Estudio'; if (k === 'compra') return 'Compra';
+  if (k === 'vuelven') return 'Cada cierto tiempo'; if (k === 'sinfecha') return 'Sin fecha'; if (k === 'someday') return 'Algún día'; if (k === 'flag') return 'Con bandera'; if (k === 'estudio') return 'Estudio'; if (k === 'compra') return 'Compra';
   if (k.startsWith('p:')) return projects.find(p => p.id === k.slice(2))?.name || 'Proyecto';
   if (k.startsWith('t:')) return '@' + k.slice(2);
   if (k.startsWith('f:')) return extra.filters.find(x => x.id === k.slice(2))?.name || 'Lista';
@@ -3762,6 +3810,7 @@ function projCardHTML(p) {
     <span class="pbar"><i style="width:${pct}%"></i></span></button>`;
 }
 const studyCat = () => cats.find(c => c.id === 'estudio' || /^estudio/i.test(c.name));
+const newLoop = () => openForm(null, { cat: cats.find(c => c.id === 'casa' || /^casa$/i.test(c.name))?.id || '', loop: 7 });
 function listasHubHTML(byCat) {
   const n = k => tasks.filter(t => !t.done && byCat(t) && listHit(k, t)).length;
   const tile = (attrs, ic, name, cnt, c, cls = '') => `<button class="ltile ${cls}" ${attrs}${c ? ` style="--c:${c}"` : ''}><span class="lt1"><span class="li">${ic}</span><b>${cnt || ''}</b></span><span class="ln">${name}</span></button>`;
@@ -3769,7 +3818,8 @@ function listasHubHTML(byCat) {
   const hit = tasks.filter(t => !t.done && byCat(t) && listHit('sinfecha', t)), ids = new Set(hit.map(t => t.id)), roots = hit.filter(t => !t.parentId || !ids.has(t.parentId)).sort(sortTasks);
   let h = `<section class="lbig"><button class="lbh" data-act="lsel" data-k="sinfecha"><span>Sin fecha</span><b>${roots.length || ''} ›</b></button>${roots.slice(0, 3).map(t => `<div class="lbrow"><span class="lbt" data-act="details" data-id="${t.id}">${esc(t.title)}</span>${ckBtn({ ids: [t.id], color: 'var(--accent-ink)', done: false, title: t.title }).replace('data-act="gtoggle"', `data-act="toggle" data-id="${t.id}"`)}</div>`).join('') || '<p>Nada suelto. Aquí sale lo que apuntes sin día.</p>'}</section>`;
   const open = openGroups.has('crear'), sc = studyCat();
-  h += `<div class="ltiles">${tile('data-act="lsel" data-k="flag"', '🚩', 'Con bandera', n('flag'), '', 'red')}${tile('data-act="lsel" data-k="compra"', '🛒', 'Compra', shop.filter(s => !s.done).length, 'var(--k-verde)')}${tile('data-act="shelf" data-k="books"', '📚', 'Libros', shelf.books.items.filter(b => b.status !== 'read').length, 'var(--k-naranja)')}${tile('data-act="shelf" data-k="movies"', '🎬', 'Películas', shelf.movies.items.filter(b => b.status !== 'read').length, 'var(--k-rosa)')}${sc ? tile('data-act="lsel" data-k="estudio"', '🎓', 'Estudio', n('estudio'), colorVar(sc.color)) : ''}${tile(`data-act="gopen" data-key="crear" aria-expanded="${open}"`, icon('plus'), 'Crear', 0, '', 'new')}</div>`;
+  const nv = tasks.filter(t => byCat(t) && loopDue(t)).length;
+  h += `<div class="ltiles">${tile('data-act="lsel" data-k="vuelven"', icon('repeat'), 'Cada cierto tiempo', nv, 'var(--k-turquesa)')}${tile('data-act="lsel" data-k="flag"', '🚩', 'Con bandera', n('flag'), '', 'red')}${tile('data-act="lsel" data-k="compra"', '🛒', 'Compra', shop.filter(s => !s.done).length, 'var(--k-verde)')}${tile('data-act="shelf" data-k="books"', '📚', 'Libros', shelf.books.items.filter(b => b.status !== 'read').length, 'var(--k-naranja)')}${tile('data-act="shelf" data-k="movies"', '🎬', 'Películas', shelf.movies.items.filter(b => b.status !== 'read').length, 'var(--k-rosa)')}${sc ? tile('data-act="lsel" data-k="estudio"', '🎓', 'Estudio', n('estudio'), colorVar(sc.color)) : ''}${tile(`data-act="gopen" data-key="crear" aria-expanded="${open}"`, icon('plus'), 'Crear', 0, '', 'new')}</div>`;
   if (open) h += `<div class="lnew"><button class="chip" data-act="pnew">+ Proyecto</button><button class="chip" data-act="fnew">+ Lista</button><p class="hint">Un proyecto junta las tareas de algo grande (una mudanza, un viaje). Una lista se rellena sola, por ejemplo con lo de Casa que lleva bandera. Para una etiqueta, escribe @algo en una tarea.</p></div>`;
   const ps = projects.filter(p => !p.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.order - b.order), doneP = projects.filter(p => p.done);
   if (ps.length) h += `<h2 class="group"><span>Proyectos</span></h2><div class="plist">${ps.map(projCardHTML).join('')}</div>`;
@@ -3779,6 +3829,19 @@ function listasHubHTML(byCat) {
   const tags = Object.keys(tagc).sort((a, b) => a.localeCompare(b, 'es'));
   if (tags.length) h += `<h2 class="group"><span>Etiquetas</span></h2><div class="chips wrap">${tags.map(g => `<button class="chip" data-act="lsel" data-k="t:${esc(g)}">@${esc(g)} <small>${tagc[g]}</small></button>`).join('')}</div>`;
   return h;
+}
+// Lo que vuelve al hacerlo, ordenado por lo que más toca
+const loopDue = t => isLoop(t) && !t.done && !t.date && !t.parentId && loopInfo(t).due;
+const loopSort = (a, b) => { const x = loopInfo(a), y = loopInfo(b); return (y.ratio ?? -1) - (x.ratio ?? -1) || (y.days ?? 9999) - (x.days ?? 9999) || a.title.localeCompare(b.title, 'es'); };
+function loopRow(t) {
+  const i = loopInfo(t), pct = i.ratio === null ? 0 : Math.min(100, Math.round(i.ratio * 100));
+  return `<div class="vrow${i.due ? ' due' : ''}" style="--c:${taskColor(t)}">${ckBtn({ ids: [t.id], color: taskColor(t), done: false, title: t.title })}<button class="vb" data-act="details" data-id="${t.id}"><span>${esc(t.title)}</span><small>${t.date ? `puesta para ${friendlyDate(t.date).toLowerCase()} · ` : ''}${esc(loopText(t))}</small>${i.ratio === null ? '' : `<span class="vbar"><i style="width:${pct}%"></i></span>`}</button>${rowActs(t.id, t.title)}</div>`;
+}
+function loopsHTML(byCat) {
+  const L = tasks.filter(t => byCat(t) && listHit('vuelven', t)).sort(loopSort), G = [['Ya toca', []], ['Pronto', []], ['Más adelante', []], ['Cuando haga falta', []]];
+  L.forEach(t => { const i = loopInfo(t); G[i.ratio === null ? 3 : i.due ? 0 : i.ratio >= .7 ? 1 : 2][1].push(t); });
+  return L.length ? G.filter(g => g[1].length).map(([n, l]) => `<h2 class="group"><span>${n}</span><span>${l.length}</span></h2><div class="vlist">${l.map(loopRow).join('')}</div>`).join('')
+    : '<div class="empty"><strong>Lo que se hace cada cierto tiempo</strong><span>La aspiradora, las sábanas, regar… Al tacharlas quedan hechas ese día y vuelven aquí, contando desde la última vez.</span></div>';
 }
 // Estudio: una fila por asignatura o examen, con lo que llevas hecho
 function studyHTML(byCat) {
@@ -3792,6 +3855,7 @@ function listViewHTML(byCat) {
   const head = () => `<div class="lhead"><button class="btn ghost small" data-act="lback">‹ Listas</button><b>${esc(listTitle(k))}</b></div>`;
   if (k === 'compra') return { html: head() + shopHTML(), count: 0, doneCount: 0 };
   if (k === 'estudio') return { html: head() + studyHTML(byCat) + '<button class="btn ghost" data-act="studynew" style="margin-top:10px">+ Añadir</button>', count: 0, doneCount: 0 };
+  if (k === 'vuelven') return { html: head() + loopsHTML(byCat) + '<button class="hnew" data-act="loopnew">' + icon('plus') + ' Añadir</button>', count: 0, doneCount: 0 };
   const p = k.startsWith('p:') ? projects.find(x => x.id === k.slice(2)) : null;
   if (k.startsWith('p:') && !p) { listSel = null; return { html: listasHubHTML(byCat), count: 0, doneCount: 0 }; }
   const hit = tasks.filter(t => byCat(t) && listHit(k, t));
@@ -4415,7 +4479,7 @@ function openOrg(day) { orgExtra = new Set(); const today = todayISO(); day = da
 function renderOrg() {
   const P = orgPlan, T = id => tasks.find(t => t.id === id);
   const today = todayISO(), isT = P.day === today;
-  const nd = tasks.filter(t => !t.done && !t.date && !t.parentId && !children(t.id).length && !orgExtra.has(t.id)).sort(sortTasks).slice(0, 30);
+  const nd = tasks.filter(t => !t.done && !t.date && !t.parentId && !children(t.id).length && !(isLoop(t) && !loopInfo(t).due) && !orgExtra.has(t.id)).sort(sortTasks).slice(0, 30);
   const nOn = P.placed.filter(p => p.on).length;
   $('#orgBody').innerHTML = `<div class="sheet-head"><h3>Organizar mi día</h3><button type="button" class="btn ghost" data-org="close">Cerrar</button></div>
     <div class="segs"><button type="button" class="seg ${isT ? 'on' : ''}" data-org="day" data-d="${today}">Hoy</button><button type="button" class="seg ${isT ? '' : 'on'}" data-org="day" data-d="${addDays(today, 1)}">Mañana</button></div>
@@ -4607,11 +4671,14 @@ function studyDays(y) {
 }
 const isStudyHab = h => /^estudi(ar|o)$/.test(fold(h.name || '').trim());
 const sumOf = o => Object.values(o).reduce((a, b) => a + b, 0);
+// Una tarea que vuelve y un hábito con el mismo nombre son la misma cosa: no se cuenta dos veces
+const loopOf = h => tasks.find(t => isLoop(t) && !t.done && fold(t.title).trim() === fold(h.name || '').trim());
 // Cuánto suma un hábito en un año: sus cantidades, sus minutos o los días que lo has hecho
 function habitYear(h, y) {
-  const inY = ([d]) => d.startsWith(y);
-  if (!counted(h)) return { kind: 'veces', unit: '', n: Object.entries(h.log || {}).filter(e => inY(e) && e[1] === 1).length };
+  const inY = ([d]) => d.startsWith(y), lp = Object.entries(loopOf(h)?.loopLog || {}).filter(inY);
+  if (!counted(h)) return { kind: 'veces', unit: '', n: new Set([...Object.entries(h.log || {}).filter(e => inY(e) && e[1] === 1), ...lp].map(e => e[0])).size };
   const c = Object.fromEntries(Object.entries(h.counts || {}).filter(inY));
+  if (isMin(h)) lp.forEach(([d, v]) => { c[d] = Math.max(c[d] || 0, v); });
   // Si además usas el temporizador para estudiar, de cada día vale lo que más
   if (isMin(h) && isStudyHab(h)) Object.entries(studyDays(y)).forEach(([d, v]) => { c[d] = Math.max(c[d] || 0, v); });
   return { kind: isMin(h) ? 'tiempo' : 'veces', unit: isMin(h) ? '' : h.unit, n: sumOf(c) };
@@ -4622,6 +4689,10 @@ function wrapRows(year, all) {
   const auto = (src, title, a, order) => { const w = wraps.find(x => x.src === src), extra = w && w.kind === a.kind ? w.y[y] || 0 : 0; if (w) used.add(w.id); if ((a.n + extra > 0 && !w?.off) || all) out.push({ id: src, src, w, title, kind: a.kind, unit: a.unit, auto: a.n, n: a.n + extra, order }); };
   const hs = habits.filter(h => h.kind === 'build').sort((a, b) => a.order - b.order);
   hs.forEach((h, i) => auto('h:' + h.id, h.name, habitYear(h, y), i));
+  tasks.filter(t => isLoop(t) && !t.done && !t.parentId && !hs.some(h => loopOf(h) === t)).forEach((t, i) => {
+    const v = Object.entries(t.loopLog || {}).filter(([d]) => d.startsWith(y)).map(e => e[1]), m = v.reduce((a, b) => a + b, 0);
+    auto('l:' + (t.loopId || t.id), t.title, m ? { kind: 'tiempo', unit: '', n: m } : { kind: t.minutes ? 'tiempo' : 'veces', unit: '', n: t.minutes ? 0 : v.length }, 500 + i);
+  });
   if (studyCat() && !hs.some(h => isStudyHab(h) && counted(h) && isMin(h))) auto('c:estudio', 'Estudiar', { kind: 'tiempo', unit: '', n: sumOf(studyDays(y)) }, 900);
   wraps.forEach(w => { if (!used.has(w.id) && (w.y[y] || all)) out.push({ id: w.id, w, title: w.title, kind: w.kind, unit: w.unit, auto: 0, n: w.y[y] || 0, order: 1000 + w.order }); });
   return out.sort((a, b) => a.order - b.order);
@@ -4681,7 +4752,7 @@ function renderWrapForm() {
   if ((!cur || wrapSrc) && wrapMode === 'suma') wrapMode = 'total';
   const src = wrapSrc ? wrapRows(y, true).find(r => r.id === wrapSrc) : null;
   $('#wpName').hidden = $('#wpKindsF').hidden = !!src; $('#wpSrc').hidden = !src;
-  if (src) $('#wpSrc').innerHTML = `<b>${src.auto ? `${esc(yearBig(src.kind, src.auto))}${wrapUnit(src, src.auto) ? ' ' + esc(wrapUnit(src, src.auto)) : ''}` : 'Todavía nada'}</b><span>${wrapSrc === 'c:estudio' ? 'Se suma solo con el temporizador y las tareas de Estudio.' : 'Se suma solo cada vez que marcas el hábito.'} Si hiciste más antes de empezar a apuntarlo, añádelo aquí.</span>`;
+  if (src) $('#wpSrc').innerHTML = `<b>${src.auto ? `${esc(yearBig(src.kind, src.auto))}${wrapUnit(src, src.auto) ? ' ' + esc(wrapUnit(src, src.auto)) : ''}` : 'Todavía nada'}</b><span>${wrapSrc === 'c:estudio' ? 'Se suma solo con el temporizador y las tareas de Estudio.' : wrapSrc.startsWith('l:') ? 'Se suma solo cada vez que haces la tarea.' : 'Se suma solo cada vez que marcas el hábito.'} Si hiciste más antes de empezar a apuntarlo, añádelo aquí.</span>`;
   $('#wpKinds').innerHTML = chip('wk', 'veces', 'En veces', !time) + chip('wk', 'tiempo', 'En tiempo', time);
   $('#wpModes').innerHTML = (cur && !src ? chip('wm', 'suma', 'Sumar', wrapMode === 'suma') : '') + chip('wm', 'total', src ? 'Lo de antes' : `El total de ${y}`, wrapMode === 'total') + chip('wm', 'calc', 'Calcularlo', calc);
   $('#wpPers').innerHTML = [['dia', 'al día'], ['semana', 'a la semana'], ['mes', 'al mes'], ['total', 'en total']].map(([k, l]) => chip('wp', k, l, wrapPer === k)).join('');
@@ -5193,7 +5264,7 @@ function inView(x, v) {
   const t = todayISO();
   if (v === 'hoy') return !x.done && x.date && x.date <= t;
   if (v === 'proximas') return !x.done && x.date && x.date > t;
-  if (v === 'sinfecha') return !x.done && noDate(x) && !x.inbox && !x.someday;
+  if (v === 'sinfecha') return !x.done && noDate(x) && !x.inbox && !x.someday && !isLoop(x);
   if (v === 'someday') return !x.done && !x.date && x.someday;
   return x.done;
 }
@@ -5519,6 +5590,7 @@ $('#list').addEventListener('click', e => {
   else if (act === 'yday') { selectedDay = selectedDay === el.dataset.d ? null : el.dataset.d; const y = $('#scroller').scrollTop; render(); $('#scroller').scrollTop = y; }
   else if (act === 'edit') openDetails(id);
   else if (act === 'lsel') { if (query || view !== 'sinfecha') { query = ''; $('#searchInput').value = ''; $('#searchBar').hidden = true; $('#searchBtn').setAttribute('aria-pressed', 'false'); view = 'sinfecha'; } listSel = el.dataset.k; showDone = false; $('#scroller').scrollTop = 0; render(); }
+  else if (act === 'loopnew') newLoop();
   else if (act === 'studynew') openForm(null, { cat: studyCat()?.id || '' });
   else if (act === 'lback') { listSel = null; showDone = false; $('#scroller').scrollTop = 0; render(); }
   else if (act === 'pnew') openProject(null);
